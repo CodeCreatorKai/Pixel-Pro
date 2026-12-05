@@ -11229,6 +11229,287 @@ function lbDraw(){const keys=Object.keys(SPORTS);const me=curProfile();const loc
  <section class="panel"><details class="cpd"><summary>HOW SCORING WORKS</summary><p>Your <b>legacy</b> at retirement is multiplied by how hard your start was and by the difficulty you played on (the lowest you used during the career counts).</p>
  <p><b>Difficulty:</b> Easy \u00d70.8 \u00b7 Normal \u00d71 \u00b7 Hard \u00d71.25</p><p><b>Starts:</b></p><div class="chips">${pres}<span class="chip">Custom 5\u2605 \u00d70.8 \u2026 1\u2605 \u00d71.3</span><span class="chip">Write your own \u00d70.5</span></div></details></section>`)}
 
+// ================= PLAY STYLES =================
+// Five styles for every position, each modelled on one legend.
+// A style: +4 to its signature attributes (and +4 to how high they can grow, and 30% faster growth),
+// -3 to its weak attributes (and -3 to their ceiling, 20% slower growth),
+// and tendencies that shift simulated box scores without ever changing the scoreboard.
+// Tendency keys: 'stat': multiplier for stats that do not change the score;
+// 'a>b': chance each a becomes b (goal>assist etc., the team total stays the same);
+// 'rushYds>recYds': share of rushing yards that become receiving yards.
+const PSTYLE_UP=4,PSTYLE_DN=3,PSTYLE_CHG_SEASONS=4,PSTYLE_CHG_COST=3;
+const PSTYLES={};
+function PS_(sport,keys,list){keys.split(',').forEach(k=>{PSTYLES[sport+':'+k]=list.map(([id,name,legend,desc,up,dn,t])=>({id,name,legend,desc,up:up.split(','),dn:dn.split(','),t:t||{}}))})}
+
+// ---------- SOCCER ----------
+PS_('soccer','ST',[
+ ['poacher','Poacher','Gerd M\u00fcller','Lives in the six-yard box. Few touches, all of them in the right place.','finishing,positioning,composure','passing,vision,stamina',{'assist>goal':.3}],
+ ['target','Target Man','Didier Drogba','Back to goal, wins everything in the air and bullies centre-backs.','strength,heading,jumping','pace,accel,dribbling',{}],
+ ['fenomeno','Il Fenomeno','Ronaldo Naz\u00e1rio','Explosive pace and dribbling that ends with the goalkeeper on the floor.','pace,dribbling,finishing','heading,stamina,tackling',{'assist>goal':.15}],
+ ['complete','Complete Forward','Harry Kane','Drops deep to create, then arrives in the box to finish.','passing,vision,shooting','pace,accel,balance',{'goal>assist':.15}],
+ ['speed','Speed Merchant','Kylian Mbapp\u00e9','Runs in behind at full speed and finishes on the run.','pace,accel,finishing','heading,strength,longpass',{}]]);
+PS_('soccer','CF',[
+ ['false9','False Nine','Lionel Messi','Drops off the front line, drags defenders out and unlocks everything.','dribbling,vision,control','heading,strength,jumping',{'goal>assist':.1}],
+ ['fantasista','Fantasista','Roberto Baggio','Silky first touch and the calm to pick the perfect finish.','control,composure,finishing','strength,stamina,tackling',{}],
+ ['total','Total Footballer','Johan Cruyff','Plays everywhere at once and runs the game with his passing.','control,vision,passing','strength,heading,power',{'goal>assist':.2}],
+ ['roamer','Free-Roaming Forward','Thierry Henry','Drifts wide, then cuts inside at pace to curl it home.','pace,dribbling,finishing','heading,tackling,strength',{}],
+ ['presser','Pressing Forward','Roberto Firmino','Defends from the front and links play for everyone else.','stamina,control,tackling','finishing,power,heading',{'goal>assist':.25,tackle:1.5}]]);
+PS_('soccer','LW,RW,LM,RM',[
+ ['inside','Cut-Inside Specialist','Arjen Robben','Everyone knows he is coming inside onto his good foot. Nobody can stop it.','shooting,dribbling,accel','crossing,heading,strength',{'assist>goal':.2}],
+ ['goalwinger','Goal-Scoring Winger','Cristiano Ronaldo','A winger who scores like a striker: headers, free kicks, tap-ins.','finishing,power,jumping','passing,vision,tackling',{'assist>goal':.3}],
+ ['crosser','Crossing Specialist','David Beckham','Whips in crosses and set pieces that land on a teammate\'s head.','crossing,longpass,stamina','dribbling,pace,heading',{'goal>assist':.3}],
+ ['dribbler','Dribbling Wizard','Garrincha','Beats his man, then turns back to beat him again.','dribbling,balance,accel','strength,heading,tackling',{}],
+ ['workhorse','Two-Way Workhorse','Park Ji-sung','Covers every blade of grass and tracks back for the full-back.','stamina,tackling,awareness','finishing,dribbling,power',{tackle:1.4,'goal>assist':.2}]]);
+PS_('soccer','CAM',[
+ ['maestro','Maestro','Zinedine Zidane','Total control of the ball, elegance under pressure, big-game moments.','control,balance,composure','pace,tackling,stamina',{}],
+ ['pibe','Dribbling Genius','Diego Maradona','Takes on the whole team with the ball glued to his foot.','dribbling,balance,finishing','heading,stamina,tackling',{'assist>goal':.15}],
+ ['raum','Space Interpreter','Thomas M\u00fcller','Never looks fast or flashy, yet always finds the gap and the goal.','positioning,finishing,awareness','dribbling,pace,balance',{'assist>goal':.25}],
+ ['creator','Chance Creator','Kevin De Bruyne','Passes and crosses that slice a back line open from anywhere.','passing,crossing,vision','tackling,heading,balance',{'goal>assist':.25}],
+ ['galloper','Galloping Ten','Kak\u00e1','Carries the ball from midfield at full speed and finishes the move himself.','pace,dribbling,shooting','heading,tackling,strength',{}]]);
+PS_('soccer','CM',[
+ ['metronome','Metronome','Xavi','Never gives the ball away. Sets the tempo with hundreds of passes.','passing,control,vision','pace,strength,shooting',{'goal>assist':.2}],
+ ['b2b','Box-to-Box','Steven Gerrard','Tackles in one box, scores thunderbolts in the other.','stamina,power,shooting','composure,awareness,balance',{tackle:1.2}],
+ ['latearrival','Late-Arriving Scorer','Frank Lampard','Times runs into the box to score like a forward from midfield.','positioning,finishing,shooting','pace,dribbling,tackling',{'assist>goal':.25}],
+ ['illusionist','Illusionist','Andr\u00e9s Iniesta','Glides through pressure with close control and impossible turns.','dribbling,balance,control','strength,heading,power',{}],
+ ['engine','Creative Engine','Luka Modri\u0107','Outside-of-the-boot passes and endless running into his late thirties.','longpass,stamina,vision','strength,heading,finishing',{'goal>assist':.15}]]);
+PS_('soccer','CDM',[
+ ['regista','Regista','Andrea Pirlo','Sits deep and runs the whole game with long passes.','longpass,vision,composure','pace,tackling,strength',{'goal>assist':.2}],
+ ['destroyer','Destroyer','Claude Mak\u00e9l\u00e9l\u00e9','Shields the back four so well the role was named after him.','tackling,awareness,positioning','shooting,finishing,dribbling',{tackle:1.35,'goal>assist':.2}],
+ ['ballwinner','Ball-Winner','N\'Golo Kant\u00e9','Seems to be in three places at once, winning the ball back every time.','stamina,tackling,accel','shooting,heading,longpass',{tackle:1.4}],
+ ['general','Midfield General','Roy Keane','Wins the fight first, then drives the team forward.','strength,composure,power','pace,dribbling,balance',{tackle:1.15}],
+ ['pivot','Pivot','Sergio Busquets','Always in the right spot, one-touch passes that keep the ball moving.','positioning,passing,control','pace,accel,power',{}]]);
+PS_('soccer','LB,RB',[
+ ['rocket','Rocket Full-Back','Roberto Carlos','Sprints the whole flank and hits free kicks that bend around walls.','power,pace,crossing','awareness,heading,positioning',{}],
+ ['overlap','Overlapping Machine','Cafu','Up and down the wing all match without ever slowing down.','stamina,accel,dribbling','heading,longpass,strength',{}],
+ ['defensive','Defensive Master','Paolo Maldini','Perfect timing, almost never needs to slide in.','tackling,awareness,positioning','crossing,dribbling,shooting',{tackle:1.25}],
+ ['inverted','Inverted Full-Back','Philipp Lahm','Steps into midfield and plays like a playmaker from defence.','passing,control,composure','strength,heading,jumping',{}],
+ ['playmaking','Playmaking Full-Back','Trent Alexander-Arnold','Delivers passes and crosses like a number 10 from the touchline.','longpass,crossing,vision','tackling,accel,awareness',{'goal>assist':.3}]]);
+PS_('soccer','CB',[
+ ['libero','Libero','Franz Beckenbauer','Steps out of defence with the ball and starts attacks.','longpass,composure,dribbling','strength,heading,jumping',{}],
+ ['stopper','Stopper','Nemanja Vidi\u0107','Throws his body in front of everything. Attackers hate playing him.','strength,heading,tackling','passing,control,dribbling',{tackle:1.25}],
+ ['reader','Reader of the Game','Franco Baresi','Sees the danger before it happens. Rarely needs to tackle.','awareness,positioning,composure','heading,strength,jumping',{}],
+ ['dominant','Dominant Defender','Virgil van Dijk','Fast, strong and huge in the air. Nobody dribbles past him.','strength,pace,heading','dribbling,crossing,balance',{}],
+ ['setpiece','Set-Piece Threat','Sergio Ramos','Defends with fire and scores towering headers in the 93rd minute.','heading,jumping,power','positioning,awareness,composure',{'assist>goal':.3}]]);
+PS_('soccer','GK',[
+ ['spider','The Black Spider','Lev Yashin','Reads every shot and commands the box like he owns it.','awareness,positioning,balance','longpass,control,power',{save:1.08}],
+ ['shotstopper','Shot-Stopper','Gianluigi Buffon','Pure goalkeeping: reflex saves, positioning and calm for two decades.','positioning,composure,jumping','longpass,control,pace',{save:1.12}],
+ ['sweeper','Sweeper Keeper','Manuel Neuer','Plays as an extra defender, rushing out and passing like a midfielder.','control,longpass,pace','jumping,strength,balance',{}],
+ ['commander','Commanding Keeper','Peter Schmeichel','Huge presence. Star-jumps in one-on-ones and organises the defence.','strength,jumping,composure','control,balance,longpass',{save:1.05}],
+ ['acrobat','Reflex Acrobat','Iker Casillas','Lightning reactions and impossible saves at full stretch.','accel,balance,jumping','strength,longpass,control',{save:1.12}]]);
+
+// ---------- BASKETBALL ----------
+PS_('basketball','PG',[
+ ['floorgen','Floor General','Magic Johnson','Runs the break, sees every passing lane and grabs boards like a big.','passing,iq,rebounding','three,perimD,freethrow',{ast:1.2,reb:1.15,pts:.93}],
+ ['splash','Splash Shooter','Stephen Curry','Pulls up from the logo and stretches every defense to breaking point.','three,handles,freethrow','strength,interiorD,rebounding',{pts:1.06,ast:.93}],
+ ['pnr','Pick-and-Roll Maestro','John Stockton','Pure point guard. Assists, steals and no wasted possessions.','passing,iq,stamina','vertical,strength,three',{ast:1.25,stl:1.15,pts:.88,tov:.85}],
+ ['glove','Lockdown Guard','Gary Payton','Smothers the other team\'s best guard for 48 minutes.','perimD,strength,iq','three,freethrow,finishing',{stl:1.4,pts:.94}],
+ ['answer','Fearless Slasher','Allen Iverson','Crossovers and drives into giants. Scores no matter who is in front.','speed,handles,finishing','strength,passing,interiorD',{pts:1.06,ast:.88,stl:1.1,tov:1.1}]]);
+PS_('basketball','SG',[
+ ['airness','Two-Way Superstar','Michael Jordan','Unstoppable going to the rim, suffocating on defense.','finishing,vertical,perimD','three,passing,rebounding',{pts:1.05,stl:1.2}],
+ ['mamba','Mid-Range Assassin','Kobe Bryant','Footwork, fadeaways and a killer instinct in the clutch.','midrange,clutch,handles','passing,rebounding,interiorD',{pts:1.06,ast:.9}],
+ ['shooter','Sharpshooter','Ray Allen','Runs off screens all night and never misses when it matters.','three,freethrow,stamina','handles,strength,interiorD',{pts:1.04,ast:.9}],
+ ['flash','Slasher','Dwyane Wade','Attacks the rim relentlessly and swats shots as a guard.','speed,finishing,strength','three,freethrow,iq',{blk:1.4,pts:1.03}],
+ ['3andd','3-and-D','Klay Thompson','Catch-and-shoot threes on offense, the toughest assignment on defense.','three,perimD,iq','handles,passing,speed',{stl:1.15,ast:.8}]]);
+PS_('basketball','SF',[
+ ['king','Point Forward','LeBron James','A freight train with a point guard\'s vision. Does everything.','passing,strength,iq','freethrow,three,clutch',{ast:1.22,reb:1.1,pts:.97}],
+ ['legend','Basketball Genius','Larry Bird','Shoots, passes and rebounds with pure feel for the game.','three,freethrow,rebounding','speed,vertical,perimD',{reb:1.12}],
+ ['scorer','Pure Scorer','Kevin Durant','A seven-footer\'s length with a guard\'s jumper. Nearly unguardable.','midrange,finishing,handles','strength,rebounding,interiorD',{pts:1.06,ast:.9,reb:.92}],
+ ['claw','Lockdown Wing','Kawhi Leonard','Huge hands, quiet confidence and the best perimeter defense in the league.','perimD,strength,clutch','passing,speed,three',{stl:1.35,ast:.88}],
+ ['drj','High Flyer','Julius Erving','Takes off from the free-throw line and plays above the rim.','vertical,finishing,speed','three,freethrow,iq',{blk:1.3,reb:1.05}]]);
+PS_('basketball','PF',[
+ ['stretch','Stretch Four','Dirk Nowitzki','A seven-footer with a one-legged fadeaway and range from deep.','midrange,three,freethrow','speed,interiorD,vertical',{pts:1.04,reb:.88,blk:.75}],
+ ['fundamental','Big Fundamental','Tim Duncan','Bank shots, perfect positioning and quiet dominance at both ends.','interiorD,iq,midrange','speed,three,handles',{blk:1.2,reb:1.05}],
+ ['worm','Rebounding Machine','Dennis Rodman','Every miss is his. Guards every position and never stops working.','rebounding,stamina,interiorD','finishing,freethrow,midrange',{reb:1.45,pts:.75,ast:.9}],
+ ['mailman','Power Scorer','Karl Malone','Delivers in the post every single night with pure strength.','strength,finishing,midrange','three,perimD,handles',{pts:1.05}],
+ ['freak','Two-Way Freak','Giannis Antetokounmpo','Covers the court in three strides and dunks on everyone.','speed,vertical,finishing','three,freethrow,midrange',{blk:1.15,reb:1.05}]]);
+PS_('basketball','C',[
+ ['russell','Rim Protector','Bill Russell','Blocks shots to teammates, rebounds everything and just wins.','interiorD,rebounding,vertical','freethrow,midrange,three',{blk:1.35,reb:1.1,pts:.88}],
+ ['diesel','Dominant Big','Shaquille O\'Neal','Too big and too strong for anyone to stop near the rim.','strength,finishing,rebounding','freethrow,speed,three',{pts:1.06,reb:1.05}],
+ ['skyhook','Skyhook Scorer','Kareem Abdul-Jabbar','An unblockable signature shot and a career that lasted forever.','finishing,midrange,stamina','strength,three,speed',{pts:1.05}],
+ ['dream','Footwork Artist','Hakeem Olajuwon','Dream Shake moves in the post and steals like a guard.','handles,speed,interiorD','three,freethrow,strength',{blk:1.2,stl:1.3}],
+ ['joker','Playmaking Big','Nikola Joki\u0107','Runs the offense from the elbow with no-look passes.','passing,iq,rebounding','vertical,speed,perimD',{ast:1.6,pts:.97,blk:.85}]]);
+
+// ---------- AMERICAN FOOTBALL ----------
+PS_('football','QB',[
+ ['general','Field General','Peyton Manning','Reads the defense before the snap and changes the play at the line.','awareness,throwAcc,throwPow','speed,agility,accel',{passYds:1.05,rushYds:.4}],
+ ['pocket','Pocket Passer','Tom Brady','Calm in the pocket, protects the ball and wins in the fourth quarter.','throwAcc,awareness,stamina','speed,agility,accel',{int:.8,rushYds:.4}],
+ ['dual','Dual Threat','Michael Vick','As dangerous running as throwing. Defenses cannot spy him.','speed,agility,throwPow','throwAcc,strength,stamina',{qbRun:42,'passTD>rushTD':.22}],
+ ['gunslinger','Gunslinger','Brett Favre','Throws into any window. Big plays, some interceptions, never misses a start.','throwPow,stamina,strength','throwAcc,awareness,agility',{passYds:1.06,int:1.25}],
+ ['improviser','Improviser','Patrick Mahomes','No-look and side-arm throws on the run when the play breaks down.','agility,throwPow,awareness','strength,stamina,carrying',{qbRun:16,passYds:1.03}]]);
+PS_('football','RB',[
+ ['power','Power Back','Jim Brown','Runs through tacklers rather than around them.','strength,carrying,stamina','agility,catching,routes',{}],
+ ['elusive','Elusive Back','Barry Sanders','Makes defenders miss in a phone booth. Any run can go the distance.','agility,accel,speed','strength,blocking,catching',{rushYds:1.08}],
+ ['receiving','Receiving Back','Marshall Faulk','A wide receiver in a running back\'s body.','catching,routes,agility','strength,blocking,carrying',{'rushYds>recYds':.22}],
+ ['workhorse','Workhorse','Emmitt Smith','Thirty carries a week, never fumbles, never misses a game.','stamina,carrying,awareness','speed,accel,catching',{rushYds:1.05}],
+ ['bo','Home-Run Hitter','Bo Jackson','Freakish speed and power that turns any carry into a touchdown.','speed,strength,accel','catching,routes,awareness',{rushYds:1.04}]]);
+PS_('football','WR',[
+ ['technician','Route Technician','Jerry Rice','Perfect routes, perfect hands and the work ethic of a legend.','routes,catching,stamina','strength,blocking,speed',{rec:1.12}],
+ ['deep','Deep Threat','Randy Moss','Runs past everyone and catches the ball at its highest point.','speed,accel,catching','routes,blocking,strength',{rec:.85,recYds:1.08}],
+ ['megatron','Jump-Ball Monster','Calvin Johnson','Bigger, faster and higher than any cornerback.','catching,strength,speed','agility,routes,awareness',{recYds:1.04}],
+ ['possession','Possession Receiver','Larry Fitzgerald','Never drops a ball and moves the chains on third down.','catching,awareness,blocking','speed,accel,agility',{rec:1.15,recYds:.94}],
+ ['yac','After-the-Catch Bully','Terrell Owens','Catches a slant and runs through three defenders.','carrying,strength,accel','routes,catching,awareness',{recYds:1.06}]]);
+PS_('football','TE',[
+ ['tonyg','Receiving Tight End','Tony Gonzalez','A receiver in a lineman\'s frame who caught passes for 17 years.','catching,routes,stamina','blocking,strength,speed',{rec:1.2,recYds:1.15}],
+ ['gronk','Complete Tight End','Rob Gronkowski','Destroys linebackers as a blocker and bullies them as a receiver.','blocking,catching,strength','speed,agility,routes',{}],
+ ['ditka','Inline Blocker','Mike Ditka','A sixth offensive lineman who also catches when needed.','blocking,strength,tackling','routes,speed,catching',{rec:.75,recYds:.75}],
+ ['gates','Mismatch Weapon','Antonio Gates','A former basketball player who boxes out defenders for the catch.','agility,catching,awareness','blocking,strength,stamina',{rec:1.12,recYds:1.1}],
+ ['kelce','Option Route Specialist','Travis Kelce','Reads the coverage on the fly and finds the open spot every time.','routes,awareness,carrying','blocking,strength,speed',{rec:1.15,recYds:1.08}]]);
+PS_('football','OL',[
+ ['munoz','Pass Protector','Anthony Mu\u00f1oz','Smooth feet and perfect hands. Edge rushers go nowhere.','blocking,awareness,agility','speed,accel,carrying',{sackAllowed:.75}],
+ ['grader','Road Grader','Larry Allen','Moves defensive linemen backwards on every running play.','strength,blocking,stamina','agility,speed,awareness',{pancake:1.4}],
+ ['puller','Pulling Guard','John Hannah','Gets out in space and leads the way on sweeps and screens.','speed,accel,blocking','strength,stamina,awareness',{pancake:1.15}],
+ ['technician','Iron Technician','Joe Thomas','Flawless technique and over ten thousand snaps in a row.','awareness,stamina,blocking','strength,speed,accel',{sackAllowed:.8}],
+ ['mauler','Mauler','Jonathan Ogden','Huge, athletic and finishes every block on the ground.','strength,agility,blocking','awareness,stamina,speed',{pancake:1.25,flag:1.15}]]);
+PS_('football','DL',[
+ ['speedrush','Speed Rusher','Bruce Smith','Bends around the edge faster than tackles can kick-slide.','passRush,accel,speed','strength,tackling,awareness',{sack:1.3,tkl:.9}],
+ ['minister','Power Rusher','Reggie White','The hump move: throws offensive linemen aside to get home.','strength,passRush,awareness','speed,agility,stamina',{sack:1.15}],
+ ['wrecker','Interior Wrecker','Aaron Donald','Too quick for guards, too strong for centers. Lives in the backfield.','accel,agility,passRush','stamina,coverage,awareness',{sack:1.2,tkl:1.05}],
+ ['steel','Run Stuffer','Joe Greene','Anchors the line and stuffs every run at the point of attack.','tackling,strength,awareness','passRush,speed,accel',{tkl:1.25,sack:.75}],
+ ['motor','Relentless Motor','J.J. Watt','Never stops: tackles, sacks and batted passes on every snap.','stamina,tackling,passRush','strength,agility,coverage',{tkl:1.1,sack:1.1}]]);
+PS_('football','LB',[
+ ['lt','Pass-Rushing Linebacker','Lawrence Taylor','Changed the game: offenses build their protection around him.','passRush,accel,speed','coverage,awareness,stamina',{sack:1.45,tkl:.9}],
+ ['raylewis','Middle Linebacker','Ray Lewis','The heart of the defense. Diagnoses the play and finishes it.','tackling,awareness,strength','coverage,agility,catching',{tkl:1.2}],
+ ['brooks','Coverage Linebacker','Derrick Brooks','Drops into coverage like a safety and takes it back the other way.','coverage,agility,awareness','strength,passRush,blocking',{defInt:1.5,tkl:1.05}],
+ ['butkus','Enforcer','Dick Butkus','Every tackle is a collision. Ball-carriers hear footsteps.','strength,tackling,stamina','speed,coverage,agility',{tkl:1.15}],
+ ['seau','Sideline-to-Sideline','Junior Seau','Explosive range. Makes tackles all over the field.','speed,accel,tackling','coverage,strength,awareness',{tkl:1.15,sack:1.1}]]);
+PS_('football','DB',[
+ ['primetime','Shutdown Corner','Deion Sanders','Takes away half the field. Quarterbacks stop throwing his way.','coverage,speed,agility','tackling,strength,blocking',{defInt:1.15,tkl:.8}],
+ ['reed','Ball Hawk','Ed Reed','Baits quarterbacks and jumps routes for interceptions.','awareness,catching,coverage','tackling,strength,stamina',{defInt:1.5}],
+ ['lott','Enforcer Safety','Ronnie Lott','Hits so hard receivers think twice about going over the middle.','tackling,strength,awareness','speed,catching,agility',{tkl:1.2,defInt:.85}],
+ ['island','Press Corner','Darrelle Revis','Jams receivers at the line and follows them everywhere.','coverage,strength,stamina','catching,tackling,accel',{defInt:.9,pbu:1.3}],
+ ['polamalu','Rover Safety','Troy Polamalu','Lines up anywhere and flies to the ball before the snap is done.','accel,tackling,passRush','strength,coverage,stamina',{tkl:1.1,sack:1.6}]]);
+PS_('football','K',[
+ ['vinatieri','Mr. Clutch','Adam Vinatieri','Calm in the snow, the playoffs and the final seconds.','awareness,kickAcc,stamina','kickPow,speed,strength',{}],
+ ['biggun','Big Leg','Sebastian Janikowski','Range from 60 yards and touchbacks every time.','kickPow,strength,stamina','kickAcc,awareness,agility',{}],
+ ['automatic','Automatic','Justin Tucker','The most accurate kicker ever, from any distance.','kickAcc,kickPow,agility','awareness,strength,speed',{}],
+ ['ageless','Ageless','Morten Andersen','Kicks consistently for 25 seasons.','stamina,kickAcc,awareness','kickPow,speed,agility',{}],
+ ['pioneer','Soccer-Style Pioneer','Jan Stenerud','The first pure kicker in the Hall of Fame, with a booming instep strike.','kickPow,agility,kickAcc','awareness,stamina,strength',{}]]);
+
+// ---------- HOCKEY ----------
+PS_('hockey','C',[
+ ['great1','Playmaker','Wayne Gretzky','Sees the play two passes ahead and sets everyone up.','passing,awareness,handling','strength,checking,slapshot',{'goal>assist':.2}],
+ ['super','Power Dangler','Mario Lemieux','A huge frame with soft hands. Beats you one-on-one every time.','handling,shooting,strength','stamina,checking,faceoffs',{'assist>goal':.15}],
+ ['bergy','Two-Way Center','Patrice Bergeron','Wins every faceoff and shuts down the other team\'s best line.','defense,faceoffs,awareness','slapshot,handling,shooting',{hblk:1.3,hit:1.1}],
+ ['mcjesus','Speedster','Connor McDavid','Full speed with the puck on a string. Defenders can only watch.','skating,accel,handling','checking,strength,blocking',{shot:1.1}],
+ ['burnaby','Sniping Center','Joe Sakic','The quickest, most accurate wrist shot in the game.','shooting,composure,faceoffs','checking,strength,blocking',{'assist>goal':.25,shot:1.15}]]);
+PS_('hockey','LW,RW',[
+ ['ovi','Power Sniper','Alex Ovechkin','One-timers from the office and bodies on the forecheck.','slapshot,shooting,strength','defense,passing,awareness',{'assist>goal':.25,shot:1.25,hit:1.4}],
+ ['mrhockey','Power Forward','Gordie Howe','Scores, fights, hits and does it for five decades.','strength,checking,shooting','skating,accel,handling',{hit:1.6}],
+ ['rocket','Russian Rocket','Pavel Bure','Blinding speed through the neutral zone, then a breakaway goal.','skating,accel,shooting','checking,defense,passing',{'assist>goal':.15,shot:1.1}],
+ ['jagr','Playmaking Winger','Jarom\u00edr J\u00e1gr','Protects the puck on the half-wall and finds the open man.','handling,passing,strength','accel,checking,slapshot',{'goal>assist':.2}],
+ ['hull','Pure Sniper','Brett Hull','Disappears in coverage, then reappears with the puck in the net.','shooting,composure,awareness','defense,checking,blocking',{'assist>goal':.3,hit:.7}]]);
+PS_('hockey','D',[
+ ['orr','Rushing Defenseman','Bobby Orr','Changed the position: carries the puck end-to-end and scores.','skating,handling,shooting','blocking,checking,strength',{shot:1.2,hit:.8,hblk:.8}],
+ ['stevens','Shutdown Defenseman','Scott Stevens','Open-ice hits that change games. Nobody comes through the middle.','checking,strength,defense','handling,passing,shooting',{hit:1.6,hblk:1.2,shot:.8}],
+ ['lidstrom','Two-Way Defenseman','Nicklas Lidstr\u00f6m','Perfect positioning and perfect passes. Never makes a mistake.','defense,awareness,passing','strength,checking,slapshot',{hblk:1.1}],
+ ['coffey','Puck-Mover','Paul Coffey','The smoothest skater on the ice, jumping into every rush.','skating,passing,accel','checking,blocking,strength',{shot:1.1,hit:.75}],
+ ['chara','Big Shot','Zdeno Ch\u00e1ra','A towering shut-down man with the hardest slapshot in the league.','slapshot,strength,blocking','skating,accel,handling',{hit:1.25,hblk:1.25,shot:1.1}]]);
+PS_('hockey','G',[
+ ['roy','Butterfly Pioneer','Patrick Roy','Owns the bottom of the net and swallows rebounds.','gpos,rebound,composure','handling,passing,accel',{}],
+ ['dominator','The Dominator','Dominik Ha\u0161ek','Unorthodox, acrobatic and impossible to beat.','reflexes,accel,composure','gpos,rebound,handling',{}],
+ ['brodeur','Puck-Handling Goalie','Martin Brodeur','Plays the puck like a third defenseman and starts every game.','handling,passing,rebound','reflexes,accel,strength',{}],
+ ['dryden','Cerebral Goalie','Ken Dryden','Reads the play, stays square and wins Stanley Cups.','awareness,gpos,stamina','reflexes,accel,handling',{}],
+ ['sawchuk','Crouching Shot-Stopper','Terry Sawchuk','Low crouch, lightning reflexes and a pile of shutouts.','reflexes,gpos,stamina','composure,handling,passing',{}]]);
+
+// ---------- F1 ----------
+PS_('f1','DRV',[
+ ['senna','Qualifying Genius','Ayrton Senna','Unmatched one-lap pace and fearless overtakes.','pace,overtaking,starts','tyres,consistency,feedback',{}],
+ ['prost','The Professor','Alain Prost','Wins races at the slowest possible speed by saving the tyres.','tyres,consistency,racecraft','pace,overtaking,starts',{}],
+ ['schumi','Relentless Champion','Michael Schumacher','Ultra-fit, builds the team around him and wins in the rain.','fitness,feedback,wet','defending,tyres,racecraft',{}],
+ ['max','Wheel-to-Wheel Warrior','Max Verstappen','Never gives an inch defending, always goes for the gap.','defending,racecraft,overtaking','tyres,feedback,consistency',{}],
+ ['lewis','Complete Racer','Lewis Hamilton','Smooth, adaptable and lethal on worn tyres or a wet track.','wet,tyres,starts','fitness,defending,overtaking',{}]]);
+
+// ---------- GOLF ----------
+PS_('golf','PRO',[
+ ['bryson','Bomber','Bryson DeChambeau','Overpowers courses with sheer distance off the tee.','driving,stamina,irons','accuracy,wedges,bunker',{}],
+ ['hogan','Ball-Striker','Ben Hogan','Flawless iron play. Hits it where he looks.','irons,accuracy,strategy','putting,bunker,wedges',{}],
+ ['seve','Short-Game Wizard','Seve Ballesteros','Saves par from car parks, trees and bunkers.','wedges,bunker,putting','accuracy,driving,strategy',{}],
+ ['bear','Course Manager','Jack Nicklaus','Plays the percentages and wins majors with patience.','strategy,mental,irons','wedges,driving,bunker',{}],
+ ['tiger','The Closer','Tiger Woods','Clutch putts and an aura that makes the field fold on Sunday.','mental,putting,driving','accuracy,strategy,stamina',{}]]);
+
+// ---------- helpers ----------
+function psList(sport,pos){return PSTYLES[sport+':'+pos]||[]}
+function psGet(id,sport,pos){return psList(sport||G.sport,pos||G.pos).find(s=>s.id===id)||null}
+function psCur(){return G&&G.type==='player'&&G.pstyle&&G.pstyle!=='none'?psGet(G.pstyle):null}
+function psAttrName(sport,k){return(ATTRS[sport].find(a=>a[0]===k)||[k,k])[1]}
+const PS_STAT_WORDS={qbRun:'rushing yards',passTD:'passing touchdowns',rushTD:'rushing touchdowns',goal:'goals',assist:'assists',pts:'points',reb:'rebounds',ast:'assists',stl:'steals',blk:'blocks',tov:'turnovers',
+ passYds:'passing yards',rushYds:'rushing yards',int:'interceptions thrown',rec:'catches',recYds:'receiving yards',tkl:'tackles',sack:'sacks',defInt:'interceptions',pbu:'pass breakups',
+ tackle:'tackles',save:'saves',hit:'hits',hblk:'blocked shots',shot:'shots',pancake:'pancake blocks',sackAllowed:'sacks allowed',flag:'penalties'};
+function psTendText(t){const out=[];for(const[k,v]of Object.entries(t||{})){if(k.includes('>')){const[a,b]=k.split('>');if(a==='rushYds')out.push('more receiving yards, fewer rushing yards');else out.push(`more ${PS_STAT_WORDS[b]||b}, fewer ${PS_STAT_WORDS[a]||a}`)}
+ else if(k==='qbRun')out.push('more rushing yards');else if(v>1.001)out.push('more '+(PS_STAT_WORDS[k]||k));else if(v<.999)out.push('fewer '+(PS_STAT_WORDS[k]||k))}return[...new Set(out)].join(', ')}
+
+// Apply or remove a style's attribute shift (dir = 1 to apply, -1 to remove).
+function psShift(attrs,bcap,s,dir,maxStart){s.up.forEach(k=>{if(attrs[k]==null)return;attrs[k]=clamp(+(attrs[k]+PSTYLE_UP*dir).toFixed(2),1,maxStart||99);bcap[k]=(bcap[k]||0)+PSTYLE_UP*dir});
+ s.dn.forEach(k=>{if(attrs[k]==null)return;attrs[k]=clamp(+(attrs[k]-PSTYLE_DN*dir).toFixed(2),1,99);bcap[k]=(bcap[k]||0)-PSTYLE_DN*dir})}
+
+// ---------- picker after the build screen ----------
+let PS_PENDING=null;
+const _cbConfirmPS=cbConfirm;
+cbConfirm=function(){const s=SETUP;if(!psList(s.sport,s.pos).length)return _cbConfirmPS();
+ const bcap={};for(const[k,v]of Object.entries(CB.fac))bcap[k]=clamp(Math.round(v*1.4),-12,6);
+ PS_PENDING={o:{...s,first:s.first.trim(),last:s.last.trim(),attrs:{...CB.cur},bcap},cb:CB};psPickScreen()};
+function psCard(s,sport,i,onclick,cur){return`<button class="btn choice pscard${cur?' cur':''}" onclick="${onclick}(${i})">
+ <span class="psname">${esc(s.name.toUpperCase())}</span> <span class="gold">\u00b7 ${esc(s.legend)}</span>${cur?' <span class="teal">(current)</span>':''}<br>
+ <span class="dim">${esc(s.desc)}</span><br>
+ <span class="good">\u25b2 ${s.up.map(k=>esc(psAttrName(sport,k))).join(' \u00b7 ')}</span> &nbsp; <span class="bad">\u25bc ${s.dn.map(k=>esc(psAttrName(sport,k))).join(' \u00b7 ')}</span>
+ ${psTendText(s.t)?`<br><span class="dim">In games: ${esc(psTendText(s.t))}</span>`:''}</button>`}
+function psPickScreen(){const o=PS_PENDING.o,sp=SPORTS[o.sport];const L=psList(o.sport,o.pos);
+ render(`<div class="topbar"><button class="btn sm" onclick="psBack()">\u25c0 BACK</button><h2>CHOOSE YOUR STYLE</h2></div>
+ <section class="panel"><span class="evhead">${esc(sp.posNames[o.pos].toUpperCase())}</span><h2 class="mtitle">How will you master the position?</h2>
+ <p class="dim">Each style follows a legend. Signature skills start ${PSTYLE_UP} higher, can grow ${PSTYLE_UP} higher and improve faster. Weak spots start ${PSTYLE_DN} lower and top out ${PSTYLE_DN} lower. After ${PSTYLE_CHG_SEASONS} pro seasons you can switch styles, but every attribute drops ${PSTYLE_CHG_COST}.</p>
+ ${L.map((s,i)=>psCard(s,o.sport,i,'psPick')).join('')}
+ <button class="btn choice" onclick="psPick(-1)"><span class="psname">BALANCED</span><br><span class="dim">No style. Keep your build exactly as it is.</span></button></section>`)}
+function psBack(){CB=PS_PENDING.cb;PS_PENDING=null;buildScreen()}
+function psPick(i){const P=PS_PENDING;if(!P)return;PS_PENDING=null;const o=P.o;const s=psList(o.sport,o.pos)[i];
+ if(s)psShift(o.attrs,o.bcap,s,1,STARTCAP[o.sport]+PSTYLE_UP);o.pstyle=s?s.id:'none';CB=null;initPlayer(o)}
+
+// Store the style on the new player (outermost wrapper, so every career path keeps it).
+const _initPlayerPS=initPlayer;
+initPlayer=function(o){const g0=G;const r=_initPlayerPS(o);try{if(G&&G!==g0&&G.type==='player'&&o&&o.pstyle&&!G.pstyle){G.pstyle=o.pstyle;const s=psCur();if(s)mile(`Play style: ${s.name}, in the mould of ${s.legend}.`)}}catch(e){}return r};
+
+// Faster growth in signature skills, slower in weak spots.
+const _growAttrsPS=growAttrs;
+growAttrs=function(keys,amt){const s=psCur();if(!s||!(amt>0))return _growAttrsPS(keys,amt);
+ const up=keys.filter(k=>s.up.includes(k)),dn=keys.filter(k=>s.dn.includes(k)),rest=keys.filter(k=>!s.up.includes(k)&&!s.dn.includes(k));
+ if(rest.length)_growAttrsPS(rest,amt);if(up.length)_growAttrsPS(up,amt*1.3);if(dn.length)_growAttrsPS(dn,amt*.8)};
+
+// Box-score tendencies for simulated games. Live games are left to the player.
+function psRound(x){const f=Math.floor(x);return f+(rnd()<x-f?1:0)}
+function psApplyTend(st,t,share){for(const[k,v]of Object.entries(t||{})){
+ if(k==='qbRun'){const sp=(G.attrs.speed+G.attrs.agility)/2;const y=Math.round(v*(share||1)*clamp(.55+(sp-60)/40,.35,1.6)*(.4+rnd()*1.2));if(y>0)st.rushYds=(st.rushYds||0)+y;continue}
+ if(k==='rushYds>recYds'){const ry=st.rushYds||0;if(ry<=0)continue;const mv=Math.round(ry*v);st.rushYds=ry-mv;st.recYds=(st.recYds||0)+mv;st.rec=(st.rec||0)+Math.max(mv>0?1:0,Math.round(mv/8.5));continue}
+ if(k.includes('>')){const[a,b]=k.split('>');let n=st[a]||0;for(let i=0;i<n;i++)if(rnd()<v){st[a]--;st[b]=(st[b]||0)+1}continue}
+ if(typeof st[k]==='number'&&st[k]>0)st[k]=Math.max(0,psRound(st[k]*v))}}
+const _afterMatchPS=afterMatch;
+afterMatch=function(d,R,mode){try{const s=psCur();if(s&&mode!=='live'&&R&&R.st&&R.mins>0)psApplyTend(R.st,s.t,clamp(R.mins/60,0,1))}catch(e){}return _afterMatchPS(d,R,mode)};
+
+// ---------- switching styles ----------
+function psSeasons(){return G.seasonsPlayed||0}
+function psCanChange(){return psSeasons()>=PSTYLE_CHG_SEASONS&&G.pstyleY!==G.year}
+function psPanel(){if(!G||G.type!=='player'||!psList(G.sport,G.pos).length)return'';const s=psCur();
+ const need=PSTYLE_CHG_SEASONS-psSeasons();
+ return`<h3>PLAY STYLE</h3><p>${s?`<b class="gold">${esc(s.name)}</b> \u00b7 in the mould of ${esc(s.legend)}<br><span class="dim">${esc(s.desc)}</span>`:'<b>Balanced</b> <span class="dim">(no style)</span>'}</p>
+ ${need>0?`<p class="dim">You can switch styles after ${PSTYLE_CHG_SEASONS} pro seasons (${need} to go).</p>`:G.pstyleY===G.year?`<p class="dim">You already switched styles this season.</p>`:`<button class="btn" onclick="psChangeScreen()">CHANGE STYLE (ALL ATTRIBUTES \u2212${PSTYLE_CHG_COST})</button>`}`}
+function psChangeScreen(){if(!psCanChange())return playerHub('career');const L=psList(G.sport,G.pos);
+ render(`<div class="topbar"><button class="btn sm" onclick="playerHub('career')">\u25c0 BACK</button><h2>CHANGE YOUR STYLE</h2></div>
+ <section class="panel"><span class="evhead">REINVENT YOUR GAME</span><h2 class="mtitle">Pick a new style</h2>
+ <p class="evtext">Relearning your game takes its toll: <b class="bad">every attribute drops ${PSTYLE_CHG_COST}</b>. Your old style's bonuses and penalties are removed and the new ones are added.</p>
+ ${L.map((s,i)=>s.id===G.pstyle?psCard(s,G.sport,i,'psNoop',true):psCard(s,G.sport,i,'psChange')).join('')}
+ ${G.pstyle&&G.pstyle!=='none'?`<button class="btn choice" onclick="psChange(-1)"><span class="psname">BALANCED</span><br><span class="dim">Drop your style entirely.</span></button>`:''}</section>`)}
+function psNoop(){}
+function psChange(i){if(!psCanChange())return playerHub('career');const old=psCur();const s=psList(G.sport,G.pos)[i]||null;if(s&&s.id===G.pstyle)return;
+ G.bcap=G.bcap||{};const before=G.ovr;if(old)psShift(G.attrs,G.bcap,old,-1);if(s)psShift(G.attrs,G.bcap,s,1);
+ for(const k in G.attrs)G.attrs[k]=clamp(+(G.attrs[k]-PSTYLE_CHG_COST).toFixed(2),1,99);
+ G.pstyle=s?s.id:'none';G.pstyleY=G.year;refreshOvr();
+ const msg=s?`Switched play style to ${s.name} (${s.legend}).`:'Dropped your play style for a balanced game.';mile(msg);news(`${msg} Overall ${before} \u2192 ${G.ovr}.`,'gold');save();
+ infoScreen('NEW STYLE',s?s.name:'Balanced',`<p class="evtext">${s?`You rebuild your game in the mould of <b>${esc(s.legend)}</b>. `:''}Relearning everything costs you: every attribute drops ${PSTYLE_CHG_COST}. Overall <b>${before}</b> \u2192 <b>${G.ovr}</b>.</p>`,'BACK TO CAREER',()=>playerHub('career'))}
+
+// Show the style on the player card and in the career tab.
+const _hubTabPS=hubTab;
+hubTab=function(k){let h=_hubTabPS(k);try{if(G.type!=='player')return h;const s=psCur();
+ if(k==='home'&&s)h=h.replace('<span class="teal">',`<span class="gold">Style: ${esc(s.name)} (${esc(s.legend)})</span><span class="teal">`);
+ if(k==='career')h=psPanel()+h}catch(e){}return h};
+
 // ================= HD: REALISTIC SOCCER SHOT (3D ball physics, behind-the-ball camera) =================
 // Units are metres and seconds. x = left/right, y = height, z = towards goal (goal line at z = D).
 const SH3={GW:3.66,GH:2.44,BR:.11,G:9.81,DRAG:.0125,MAG:.24,KH:1.88};
