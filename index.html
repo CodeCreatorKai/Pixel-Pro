@@ -1,5 +1,9 @@
 <!doctype html>
 <meta charset="utf-8">
+<!-- STORY SERVER: paste your Cloudflare Worker address between the quotes, for example
+     "https://pixel-pro-story.yourname.workers.dev". Leave it empty to write stories without AI. -->
+<script>window.PPC_STORY_SERVER="https://pixel-pro.31wangka.workers.dev/story";</script>
+
 <title>Pixel Pro Careers HD</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -9203,15 +9207,16 @@ async function storyBuild(){const ta=document.getElementById('storytxt');STORY_T
  if(STORY_TXT.split(/\s+/).length<12){out.innerHTML='<p class="bad">Write a little more: at least a few sentences about the story you want.</p>';return}
  const btn=document.querySelector('button[onclick="storyBuild()"]');if(btn)btn.disabled=true;
  let sample=null;try{sample=window.claude&&await Promise.race([claude.use('sample'),new Promise(r=>setTimeout(()=>r(null),4000))])}catch(e){sample=null}
+ if(!sample&&!window.claude&&storyServer())sample=storyServerSample();
  if(!sample){STORY_SCRIPT=storyLocal(STORY_TXT,PRE_O);STORY_SCRIPT.local=1;return storyOutline()}
  const ctl=new AbortController();STORY_BUSY=ctl;
- out.innerHTML=`<p class="evtext" id="storyprog">Reading your story...</p><p class="dim">This usually takes 20-60 seconds. The first time, Claude asks permission to run.</p><button class="btn sm" onclick="STORY_BUSY&&STORY_BUSY.abort()">STOP</button>`;
+ out.innerHTML=`<p class="evtext" id="storyprog">Reading your story...</p><p class="dim">This usually takes 20-60 seconds.${window.claude?' The first time, Claude asks permission to run.':''}</p><button class="btn sm" onclick="STORY_BUSY&&STORY_BUSY.abort()">STOP</button>`;
  const lines=['Reading your story...','Casting the people in your life...','Mapping out your senior year...','Picking the moments that define you...','Writing the chapters...','Setting up draft night...','Writing the ending...'];let li=0;const tk=setInterval(()=>{const el=document.getElementById('storyprog');if(el)el.textContent=lines[Math.min(lines.length-1,++li)]},6000);
  try{const js=await sample.json(storyPrompt(STORY_TXT,PRE_O),{signal:ctl.signal,modelTier:'default',cache:false});clearInterval(tk);STORY_BUSY=null;
   const sc=storyClean(js,PRE_O);if(!sc.beats.length)throw{code:'empty_completion'};STORY_SCRIPT=sc;storyOutline()}
  catch(e){clearInterval(tk);STORY_BUSY=null;if(btn)btn.disabled=false;const code=e&&e.code;
   if(code==='cancelled'){out.innerHTML='<p class="dim">Stopped.</p>';return}
-  const why={not_granted:'Claude was not allowed to run here.',sampling_disabled:'Claude is not available on this account.',rate_limited:'Claude is busy right now. Try again in a minute.',invalid_json:'The story came back garbled.',refused:'Claude could not write that story. Try rewording it.'}[code]||'Claude could not be reached.';
+  const why={no_credit:'The story server is out of credit.',not_set_up:'The story server is not set up yet.',not_granted:'Claude was not allowed to run here.',sampling_disabled:'Claude is not available on this account.',rate_limited:'The story writer is busy or has reached its limit for today. Try again later.',invalid_json:'The story came back garbled.',refused:'Claude could not write that story. Try rewording it.'}[code]||'Claude could not be reached.';
   STORY_SCRIPT=storyLocal(STORY_TXT,PRE_O);STORY_SCRIPT.local=1;STORY_SCRIPT.note=why;storyOutline()}}
 // validate everything Claude sends back; nothing from it is trusted as markup or code
 function storyClean(js,o){const S=s=>String(s==null?'':s).slice(0,600);const N=(v,a,b,d)=>{v=Number(v);return isFinite(v)?clamp(Math.round(v),a,b):d};
@@ -9398,6 +9403,16 @@ const _draftJoinST=draftJoin;draftJoin=function(id,yrs,sal,pk,traded){_draftJoin
 function storyArm(stage,year){if(!storyOn())return;const sc=G.story;sc.titles=sc.titles||[];sc.beats.forEach(b=>{if(b.kind==='title'&&b.stage===stage&&b.year===year){const k=stage+':'+year;if(!sc.titles.includes(k))sc.titles.push(k)}})}
 const _amHubARM=amHub;amHub=function(){try{if(amOn()&&storyOn()){const a=G.am;storyArm(a.lvl==='HS'?'hs':'college',a.lvl==='HS'?(a.hsIdx||1):a.yr)}}catch(e){}return _amHubARM()};
 const _playerHubARM=playerHub;playerHub=function(tab){try{if(storyOn()&&!amOn()&&G.teamId)storyArm('pro',storyProYear())}catch(e){}return _playerHubARM(tab)};
+
+// ---------- outside claude.ai: a story server (see cloudflare/story-worker.js) ----------
+// The GitHub copy of the game sets window.PPC_STORY_SERVER to the Worker's address at the top of index.html.
+function storyServer(){const u=String(window.PPC_STORY_SERVER||'').trim();return /^https:\/\//.test(u)?u:''}
+function storyServerSample(){return{json:async(prompt,opt)=>{let r,d;
+ try{r=await fetch(storyServer(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt}),signal:opt&&opt.signal});d=await r.json()}
+ catch(e){throw{code:e&&e.name==='AbortError'?'cancelled':'unreachable'}}
+ if(d&&d.error)throw{code:d.error};if(!r.ok)throw{code:'unreachable'};
+ const s=String(d.text||'');const a=s.indexOf('{'),b=s.lastIndexOf('}');if(a<0||b<a)throw{code:'invalid_json'};
+ try{return JSON.parse(s.slice(a,b+1))}catch(e){throw{code:'invalid_json'}}}}}
 
 // ================= SOCCER / F1 / GOLF: live race weekends & tournaments, filters, start year, presets, story =================
 // ---------- race weekends (F1) and tournaments (golf) ----------
