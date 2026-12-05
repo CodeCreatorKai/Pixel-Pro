@@ -2,7 +2,7 @@
 <meta charset="utf-8">
 <!-- STORY SERVER: paste your Cloudflare Worker address between the quotes, for example
      "https://pixel-pro-story.yourname.workers.dev". Leave it empty to write stories without AI. -->
-<script>window.PPC_STORY_SERVER="https://pixel-pro.31wangka.workers.dev/story";</script>
+<script>window.PPC_STORY_SERVER="https://pixel-pro-story.31wangka.workers.dev";</script>
 
 <title>Pixel Pro Careers HD</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9248,24 +9248,24 @@ function storyLocal(text,o){const t=' '+text.replace(/\s+/g,' ')+' ';const low=t
  rel('(?:my )?(?:wife|girlfriend|fiancee|fianc\u00e9e)','partner','partner');rel('(?:my )?(?:husband|boyfriend|fiance|fianc\u00e9)','partner','partner');rel('(?:my )?best friend','friend','friend');rel('(?:my )?(?:dad|father)','family','dad');rel('(?:my )?(?:mom|mother)','family','mom');rel('(?:my )?(?:grandma|grandmother)','family','grandma');rel('(?:my )?coach','coach','coach');rel('(?:my )?rival','rival','rival');
  const traits=[];if(/\btwin/.test(low))traits.push('twins');if(/(dad|father) (was|played)|legacy/.test(low))traits.push('legacy');if(/small town|tiny town|farm town/.test(low))traits.push('smalltown');if(/trouble|arrest|gang|jail|police/.test(low))traits.push('troubled');if(/walk-?on|nobody recruited|no offers/.test(low))traits.push('walkon');if(/five-star|5-star|number one recruit|#1 recruit/.test(low))traits.push('phenom');if(/moved (here )?from|immigra|another country/.test(low))traits.push('intl');
  const start=/undrafted|nobody drafted|went undrafted/.test(low)&&!/college|high school/.test(low)?'undrafted':/^\W*(in college|at college|my freshman year)/.test(low)?'college':'hs';
- const hometown=(/(?:from|in|grew up in) (?:a (?:tiny |small )?(?:farm )?town (?:in |called )?)?([A-Z][a-z]+(?: [A-Z][a-z]+)?)/.exec(t)||[])[1]||'';
- const school=find(L.colleges.concat(L.juniors),t);
- if(start==='hs'){B('hs',1,'start','story','SENIOR YEAR BEGINS',`Senior year at ${hometown||'your high school'}. Everything you wrote is about to start.`);if(school)B('hs',1,'end','commit','SIGNING DAY',`Signing day. You pull on the ${school} hat.`,{school})}
+ const hometown=(/\b(?:from|grew up in|in) (?:a (?:tiny |small |little )?(?:farm |mining |fishing )?(?:town|village|city) (?:in |called |outside |outside of |near |just outside )?)?([A-Z][a-z]+(?: [A-Z][a-z]+)?)/.exec(t)||[])[1]||'';
+ let school=find(L.colleges.concat(L.juniors),t);if(school&&hometown&&school.toLowerCase()===hometown.toLowerCase()){const rest=t.replace(new RegExp('\\b(?:from|in) '+hometown,'g'),' ');school=find(L.colleges.concat(L.juniors),rest)}
+ if(start==='hs'){B('hs',1,'start','story','SENIOR YEAR BEGINS',`Senior year of high school${hometown?' in '+hometown:''}. Everything you wrote is about to start.`);if(school)B('hs',1,'end','commit','SIGNING DAY',`Signing day. You pull on the ${school} hat.`,{school})}
  let stage=start==='undrafted'?'pro':'college',yr=1,pro=1,sawDraft=false;
  for(const s of sentences){const sl=s.toLowerCase();const y=yearOf(sl);if(y){stage='college';yr=y}
-  const age=(/\bat (\d{2})\b/.exec(sl)||[])[1];if(age&&sawDraft){pro=clamp(+age-21,1,20);stage='pro'}
+  const age=(/\bat (\d{2})\b/.exec(sl)||[])[1];if(age&&(sawDraft||+age>=22)){pro=clamp(+age-21,1,20);stage='pro'}
   if(/rookie/.test(sl)){stage='pro';pro=1}
   if(/drafted|draft|undrafted|first overall|number one pick/.test(sl)&&!sawDraft){sawDraft=true;const team=find(L.pro,s,1);const und=/undrafted|nobody drafted|not drafted/.test(sl);const rd=(/(first|second|third|fourth|fifth|sixth|seventh) round/.exec(sl)||[])[1];
    const team2=team||(und?find(L.pro,t,1):null);B('draft',0,'mid','draft',und?'UNDRAFTED':'DRAFT NIGHT',und?'The last pick is made. Your name is never called.':`Draft night. Your name is called${team?' by the '+team:''}.`,{team:team2||'',undrafted:und,pick:/first overall|number one pick|#1 pick/.test(sl)?1:0,round:rd?['first','second','third','fourth','fifth','sixth','seventh'].indexOf(rd)+1:0});stage='pro';pro=1}
   const team=find(L.pro,s,1);
   if(/(\btore\b|\btorn\b|\btear my\b|injur|broke my|broken (leg|arm|ankle|wrist|foot|hand)|\bacl\b|achilles|concussion)/.test(sl))B(stage==='college'?'college':stage==='pro'?'pro':'hs',stage==='college'?yr:stage==='pro'?pro:1,'mid','injury','THE INJURY','The moment you wrote about. You go down and you know it is bad.',{weeks:/acl|achilles|torn|tore/.test(sl)?24:8});
-  if(/traded|trade to|sign with|signed with|move to/.test(sl)&&team){B('pro',pro,'mid','trade','A NEW TEAM',`You are heading to the ${team}.`,{team});pro++}
+  if(/traded|trade to|sign with|signed with|move to|\bjoin(?:ed|s)?\b/.test(sl)&&team){B('pro',pro,'mid','trade','A NEW TEAM',`You are heading to the ${team}.`,{team});pro++}
   if(/mvp|rookie of the year|all-american|heisman|award|pro bowl|all-star/.test(sl)){const aw=(/(mvp|rookie of the year|all-american|heisman|pro bowl|all-star)/.exec(sl)||[])[1]||'award';B(stage==='college'?'college':'pro',stage==='college'?yr:pro,'end','award',aw.toUpperCase(),`You win the ${aw.replace(/\b\w/g,c=>c.toUpperCase())}.`,{award:aw.replace(/\b\w/g,c=>c.toUpperCase())})}
-  if(/(champion|title|ring|super bowl|stanley cup|finals)/.test(sl)&&!/never won/.test(sl)){B(stage==='college'?'college':'pro',stage==='college'?yr:pro,'end','title','THE TITLE','The moment you dreamed of. Champions.',{name:o.sport==='football'?'Super Bowl':o.sport==='hockey'?'Stanley Cup':'NBA Finals'});pro++}
+  if(/\b(champions?|championships?|titles?|rings?|super bowl|stanley cup|finals|cup|trophy)\b/.test(sl.replace(/championship (club|side|team)/g,''))&&!/never won|lose|lost the/.test(sl)){B(stage==='college'?'college':'pro',stage==='college'?yr:pro,'end','title','THE TITLE','The moment you dreamed of. Champions.',{name:o.sport==='football'?'Super Bowl':o.sport==='hockey'?'Stanley Cup':'NBA Finals'});pro++}
   if(/(marry|married|wedding)/.test(sl))B(stage==='college'?'college':'pro',stage==='college'?yr:pro,'start','relationship','THE WEDDING','You say "I do" in front of everyone you love.',{who:'partner',event:'wedding'});
   if(/(meet|met) (my )?(wife|husband|girlfriend|boyfriend)/.test(sl))B(stage==='college'?'college':'pro',stage==='college'?yr:pro,'mid','relationship','SOMEONE SPECIAL','You meet the person you will spend your life with.',{who:'partner',event:'meet'});
-  if(/(passed away|died|lost my)/.test(sl))B(stage==='college'?'college':'pro',stage==='college'?yr:pro,'mid','relationship','THE HARDEST DAY','The phone call you never wanted. You play the next game for them.',{who:'family',event:'loss'});
-  if(/(cut|benched|backup|practice squad)/.test(sl))B('pro',pro,'start','slump','THE GRIND','Nobody is handing you anything. You fight for every rep.');
+  if(/(pass(?:es|ed) away|\bdie[sd]\b|lost my)/.test(sl))B(stage==='college'?'college':'pro',stage==='college'?yr:pro,'mid','relationship','THE HARDEST DAY','The phone call you never wanted. You play the next game for them.',{who:'family',event:'loss'});
+  if(/\b(get cut|got cut|was cut|am cut|cut by|cut from|benched|backup|practice squad|release me|released by)\b/.test(sl)&&!/retire/.test(sl))B('pro',pro,'start','slump','THE GRIND','Nobody is handing you anything. You fight for every rep.');
   if(/(breakout|took off|became a star|starter)/.test(sl))B(stage==='college'?'college':'pro',stage==='college'?yr:pro,'mid','breakout','BREAKOUT','Everything clicks. You become the player you always knew you could be.');
   if(/retire/.test(sl))B('pro',Math.max(pro,8),'end','retire','THE LAST GAME','It is time. You walk off for the last time.')}
  if(!beats.some(b=>b.stage==='draft')&&start!=='undrafted')B('draft',0,'mid','draft','DRAFT NIGHT','Draft night. The wait is over.',{});
@@ -9273,10 +9273,15 @@ function storyLocal(text,o){const t=' '+text.replace(/\s+/g,' ')+' ';const low=t
  return storyClean({title,logline:(text.split(/(?<=[.!?])\s+/)[0]||'').slice(0,180),start,hometown,background:/single (mom|mother|dad|parent)/.test(low)?'single':/poor|struggl|warehouse|two jobs/.test(low)?'working':/rich|wealthy/.test(low)?'wealthy':'middle',recruitStars:traits.includes('phenom')?5:traits.includes('walkon')?1:3,gpa:3,traits,signature:'',cast,chapters:[],beats,epilogue:'Your story is told. Whatever comes next, nobody can take this one away from you.'},o)}
 
 // ---------- 3. the outline ----------
-function storyOutline(){const sc=STORY_SCRIPT;const stg={hs:'High school',college:'College',draft:'The draft',pro:'Pro career'};let last='';
+// A story written for another sport still works, but warn the player so the result is not a surprise.
+const STORY_SPORT_RE={soccer:/premier league|\bfa cup|champions league|wembley|la liga|serie a|bundesliga|\bstriker\b|midfielder|goalkeeper|\bpitch\b|football club|\bacademy\b/i,
+ basketball:/\bnba\b|point guard|\bdunk|three-pointer|\bnba finals/i,football:/super bowl|\bnfl\b|quarterback|touchdown|heisman/i,hockey:/stanley cup|\bnhl\b|\bpuck\b|\bon the ice\b/i,
+ f1:/formula (one|1)|grand prix|\bf1\b|\bpodium\b|pit stop/i,golf:/\bpga\b|\bgolf|the masters|ryder cup|\bbirdie/i};
+function storySportClash(text,sport){const own=STORY_SPORT_RE[sport];if(own&&own.test(text))return'';for(const[s,re]of Object.entries(STORY_SPORT_RE))if(s!==sport&&re.test(text))return s;return''}
+function storyOutline(){const sc=STORY_SCRIPT;const clash=storySportClash(STORY_TXT||'',PRE_O.sport);const SPN={soccer:'soccer',basketball:'basketball',football:'football',hockey:'hockey',f1:'Formula 1',golf:'golf'};const stg={hs:'High school',college:'College',draft:'The draft',pro:'Pro career'};let last='';
  const beatRow=b=>{const head=b.stage!==last?`<h4>${esc(stg[b.stage]).toUpperCase()}</h4>`:'';last=b.stage;return head+`<li><span class="dim">${b.stage==='college'?'Year '+b.year:b.stage==='pro'?'Season '+b.year:''}</span> <b>${esc(b.title)}</b> \u00b7 ${esc(b.text.slice(0,140))}${b.text.length>140?'\u2026':''}</li>`};
  render(`<div class="topbar"><button class="btn sm" onclick="storyWriter()">\u25c0 EDIT STORY</button><h2>YOUR STORY</h2></div>${scene(PRE_O.sport,SPORTS[PRE_O.sport].color)}
- <section class="panel"><span class="evhead">${sc.local?'READ BY THE GAME':'WRITTEN WITH CLAUDE'}</span><h2 class="mtitle">${esc(sc.title)}</h2>${sc.logline?`<p class="evtext">${esc(sc.logline)}</p>`:''}
+ <section class="panel"><span class="evhead">${sc.local?'READ BY THE GAME':'WRITTEN WITH CLAUDE'}</span><h2 class="mtitle">${esc(sc.title)}</h2>${sc.logline?`<p class="evtext">${esc(sc.logline)}</p>`:''}${clash?`<p class="bad">This sounds like a ${SPN[clash]} story, but this is a ${SPN[PRE_O.sport]} career, so it plays out as ${SPN[PRE_O.sport]}: high school, college, the draft and the pros. Write Your Own Story works for basketball, football and hockey.</p>`:''}
  ${sc.note?`<p class="dim">${esc(sc.note)} The game read your story itself instead, so it is simpler.</p>`:sc.local?'<p class="dim">Claude is not available here (it works when the game is opened from its claude.ai link), so the game read your story itself. The moments are simpler, but they are all yours.</p>':''}
  ${sc.cast.length?`<h3>THE CAST</h3><p>${sc.cast.map(c=>`<b>${esc(c.name)}</b> <span class="dim">(${esc(c.relation||c.role)})</span>`).join(' \u00b7 ')}</p>`:''}
  ${sc.chapters.length?`<h3>CHAPTERS</h3><ol>${sc.chapters.map(c=>`<li><b>${esc(c.title)}</b> <span class="dim">${esc(c.summary)}</span></li>`).join('')}</ol>`:''}
