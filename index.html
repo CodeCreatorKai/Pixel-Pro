@@ -207,6 +207,8 @@ details.lgrev[open]>summary{margin-bottom:12px}
 .awd.env.mine{box-shadow:0 0 0 2px var(--gold)}.hofbox{display:flex;flex-direction:column;gap:8px;background:var(--panel2);padding:12px;box-shadow:0 0 0 3px var(--gold)}
 .rivaltag{background:var(--red);color:#fff}
 
+.panel select{background:var(--panel2);color:inherit;font:inherit;padding:6px 10px;border:0;box-shadow:0 0 0 2px var(--line);max-width:100%}
+
 /* ================= HD EDITION THEME: broadcast sports app ================= */
 :root{
   --bg:#0a0e1a; --panel:#131a2c; --panel2:#1b2440; --line:#2a3658; --ink:#eef2ff; --dim:#9aa6c8;
@@ -2404,7 +2406,7 @@ function coachNext(d){if(d.k==='end')return`<section class="panel"><span class="
  else if(d.k==='race')body=`<div class="fixture"><span class="comp">FORMULA 1 \u00b7 ${esc(d.label)}</span><span class="vs"><b>${esc(G.S.races[d.e.i].name)}</b></span></div>`;
  return`<section class="panel"><span class="evhead">NEXT UP</span>${body}${d.e&&d.e.ev>=0&&!d.e.evDone?'<p class="gold">Something needs your attention before this one.</p>':''}
  <div class="row"><button class="btn primary big" onclick="coachPlay('live')">${d.k==='race'?'RACE WEEKEND':'GO TO THE SIDELINE'} \u25b6</button><button class="btn" onclick="coachPlay('quick')">QUICK SIM</button><button class="btn" onclick="coachSimTo()">SIM TO NEXT EVENT \u25b6\u25b6</button></div>
- <div class="kpis">${kpi('BOARD',G.board)}${kpi('MORALE',G.morale)}${kpi('BUDGET',cash(G.budget*1e6))}${kpi('POSITION',ord(userRank()||1))}${kpi('TARGET',ord(G.S.exp||expectedRank()))}</div></section>`}
+ <div class="kpis">${kpi('BOARD',Math.round(G.board))}${kpi('MORALE',Math.round(G.morale))}${kpi('BUDGET',cash(G.budget*1e6))}${kpi('POSITION',ord(userRank()||1))}${kpi('TARGET',ord(G.S.exp||expectedRank()))}</div></section>`}
 function coachTab(k){const sp=SP(),C=CQ[G.sport];
  if(k==='home')return`<p>${esc(G.name)}, age ${G.age}. ${G.jobs} job${G.jobs>1?'s':''}. Legacy ${fmt(G.legacy)}.</p><h3>NEWS</h3><ul class="news">${(G.news||[]).slice(0,8).map(n=>`<li class="${n.c||''}">${esc(n.t)}</li>`).join('')||'<li class="dim">Quiet so far.</li>'}</ul>`;
  if(k==='squad'){const st=new Set(lineup().map(p=>p.id));return`<p>Your best players start automatically. Team rating <b>${Math.round(coachStr())}</b>.</p><div class="tw"><table><tr><th>POS</th><th>NAME</th><th>AGE</th><th>OVR</th><th>VALUE</th><th></th></tr>${G.roster.slice().sort((a,b)=>Object.keys(C.q).indexOf(a.pos)-Object.keys(C.q).indexOf(b.pos)||b.ovr-a.ovr).map(p=>`<tr class="${st.has(p.id)?'me':''}"><td>${p.pos}</td><td>${esc(p.name)}${p.inj?' \ud83e\ude79':''}</td><td>${p.age}</td><td>${p.ovr}</td><td>${cash(valueOf(p)*1e6)}</td><td>${G.roster.length>Object.values(C.q).reduce((s,x)=>s+x,0)?`<button class="btn sm" onclick="sellP('${p.id}')">SELL</button>`:''}</td></tr>`).join('')}</table></div>`}
@@ -2441,11 +2443,11 @@ function coachAfter(d,R,mode){const S=G.S,e=d.e,sc=R.score,us=R.us;const res=R.p
  if(mode==='sim')return{s:res,c:res.toLowerCase(),t:`${d.comp}: ${res} ${sc[us]}\u2013${sc[1-us]} vs ${opp}`};
  render(`<div class="topbar"><h2>${esc(d.comp)}${d.label?' \u00b7 '+esc(d.label):''}</h2></div>${scene(G.sport,jersey())}<section class="panel"><span class="evhead">FULL TIME</span>
  <div class="final"><span style="color:${R.ctx.A.color}">${esc(R.ctx.A.name)}</span><b>${sc[0]} \u2013 ${sc[1]}</b><span style="color:${R.ctx.B.color}">${esc(R.ctx.B.name)}</span></div>${R.pens?`<p class="dim">Penalties ${R.pens[us]}\u2013${R.pens[1-us]}</p>`:''}
- <h2 class="mtitle ${res==='W'?'good':res==='L'?'bad':''}">${note||(res==='W'?'VICTORY':res==='D'?'DRAW':'DEFEAT')}</h2><p>Board confidence ${G.board} \u00b7 morale ${G.morale}</p>
+ <h2 class="mtitle ${res==='W'?'good':res==='L'?'bad':''}">${note||(res==='W'?'VICTORY':res==='D'?'DRAW':'DEFEAT')}</h2><p>Board confidence ${Math.round(G.board)} \u00b7 morale ${Math.round(G.morale)}</p>
  <button class="btn primary big" onclick="${S.sacked?'sackedNow()':'coachHub()'}">CONTINUE \u25b6</button></section>`);if(note)animate('celebrate',{text:'CHAMPIONS'})}
 function coachAfterRace(d,out,mode){const S=G.S;S.ci++;const rk=userRank();const best=out.res.filter(r=>r.team===G.teamId).map(r=>out.res.indexOf(r)+1);G.board=clamp(G.board+(best[0]<=3?2:best[0]>12?-1.5:0),0,100);
  if(mode==='sim')return{s:'P'+best[0],c:best[0]===1?'g':best[0]<=3?'t':'d',t:`${out.race.name}: P${best.join(' & P')}`};
- const top=out.res.slice(0,10);render(`<div class="topbar"><h2>${esc(out.race.name)}</h2></div>${scene('f1',jersey())}<section class="panel"><span class="evhead">CHEQUERED FLAG</span><h2 class="mtitle">Your cars: P${best.join(' & P')}</h2><p>Constructors' position ${ord(rk)} \u00b7 board ${G.board}</p>
+ const top=out.res.slice(0,10);render(`<div class="topbar"><h2>${esc(out.race.name)}</h2></div>${scene('f1',jersey())}<section class="panel"><span class="evhead">CHEQUERED FLAG</span><h2 class="mtitle">Your cars: P${best.join(' & P')}</h2><p>Constructors' position ${ord(rk)} \u00b7 board ${Math.round(G.board)}</p>
  <ol class="tower">${top.map((r,i)=>`<li class="${r.team===G.teamId?'me':''}"><span>${r.dnf?'DNF':'P'+(i+1)}</span> <i style="background:${TM(r.team).color}"></i> ${esc(r.name)}</li>`).join('')}</ol><button class="btn primary big" onclick="coachHub()">CONTINUE \u25b6</button></section>`)}
 function coachSimTo(){const items=[];let n=0;while(n<60){const d=peekNext();if(d.k==='end'||d.k==='window'||d.k==='trade')break;rollEvC(d.e);if(d.e.ev>=0&&!d.e.evDone)break;if(G.S.sacked)break;
   let it;if(d.k==='race')raceWeekend(d.e.i,false,o=>it=coachAfterRace(d,o,'sim'));else{const ctx=buildCtxC(d);ctx.onDone=R=>{it=coachAfter(d,R,'sim')};quickMatch(ctx)}if(it)items.push(it);n++}
@@ -2461,7 +2463,7 @@ function coachSeasonEnd(){const S=G.S;if(S.reviewed)return offseasonCoach();S.re
  let lg=Math.round(20+Math.max(0,exp-rk)*10+T.reduce((s,t)=>s+(/Champions League|Super Bowl|NBA Champ|Constructors/.test(t)?250:120),0));if(rk<=Math.max(1,exp-3)||T.length){G.awards.push({n:`${SP().coachWord} of the Year`,y:seasonLabel()});lg+=60}G.legacy+=lg;
  G.hist.push({y:seasonLabel(),team:TM(G.teamId).name,res,T});
  render(`<div class="topbar"><h2>${seasonLabel()} SEASON REVIEW</h2></div>${scene(G.sport,jersey())}<section class="panel"><span class="evhead">${esc(TM(G.teamId).name)}</span><h2 class="mtitle">${esc(res)}</h2>
- <p>Board expected ${ord(exp)}. Confidence <span class="${delta>=0?'good':'bad'}">${sgn(delta)}</span> \u2192 ${G.board}. Prize money ${cash(prize*1e6)}.</p>${T.length?`<div>${T.map(n=>`<span class="trophy">\ud83c\udfc6 ${esc(n)}</span>`).join('')}</div>`:''}<p>Legacy <b class="count" data-to="${lg}">+${lg}</b></p>
+ <p>Board expected ${ord(exp)}. Confidence <span class="${delta>=0?'good':'bad'}">${sgn(delta)}</span> \u2192 ${Math.round(G.board)}. Prize money ${cash(prize*1e6)}.</p>${T.length?`<div>${T.map(n=>`<span class="trophy">\ud83c\udfc6 ${esc(n)}</span>`).join('')}</div>`:''}<p>Legacy <b class="count" data-to="${lg}">+${lg}</b></p>
  <button class="btn primary big" onclick="offseasonCoach()">OFF-SEASON \u25b6</button></section>`);countUp();if(T.length)animate('celebrate',{text:'CHAMPIONS'})}
 function offseasonCoach(){if(G.S&&G.S.offDone){startSeason();return coachHub('home')}G.S.offDone=1;const sp=SP();const nw=[];G.age++;G.year++;G.seasonsPlayed++;
  if(G.sport!=='f1'&&G.sport!=='golf'){G.roster.forEach(p=>{p.inj=0;p.age++;const o=p.ovr;if(p.age<=sp.peak[0])p.ovr=Math.min(p.pot,p.ovr+ri(0,p.age<=21?4:2));else if(p.age<=sp.peak[1]&&chance(.3))p.ovr+=ri(-1,1);else if(p.age>sp.peak[1])p.ovr-=ri(1,4);p.ovr=clamp(p.ovr,35,97);if(p.ovr-o>=4)nw.push(`${p.name} jumps to ${p.ovr}`)});
@@ -11514,6 +11516,488 @@ const _hubTabPS=hubTab;
 hubTab=function(k){let h=_hubTabPS(k);try{if(G.type!=='player')return h;const s=psCur();
  if(k==='home'&&s)h=h.replace('<span class="teal">',`<span class="gold">Style: ${esc(s.name)} (${esc(s.legend)})</span><span class="teal">`);
  if(k==='career')h=psPanel()+h}catch(e){}return h};
+
+// ================= MANAGER CAREER 2.0 (soccer, basketball, football, hockey) =================
+// Deeper club simulation for coach careers: contracts and wages, a wage budget (soccer) or salary cap (US sports),
+// transfer windows, bids for your players, transfer requests, players leaving when their deals run out,
+// fitness, form, player morale, chemistry, tactics matchups, mentality, formations, training, staff,
+// facilities, youth academy and draft, board objectives, finances, every competition's table and a full fixture list.
+// F1 and golf coach careers keep their own systems.
+const MGT=()=>!!(G&&G.type==='coach'&&['soccer','basketball','football','hockey'].includes(G.sport));
+const MGUS=()=>['basketball','football','hockey'].includes(G.sport);
+const mgRd=(x,d)=>{const m=Math.pow(10,d==null?1:d);return Math.round(x*m)/m};
+const mgM=x=>cash(x*1e6);
+const MG_SPW={soccer:1.2,basketball:3,football:1.5,hockey:1.2},MG_MINW={soccer:.02,basketball:1.1,football:.8,hockey:.75};
+const MG_MAXSQ={soccer:28,basketball:17,football:48,hockey:28};
+const MG_DRAIN={soccer:[9,.35],basketball:[5,.25],football:[8,.4],hockey:[5,.25]};
+const MG_INJ={soccer:.006,basketball:.004,football:.011,hockey:.005};
+const MG_ATK={soccer:['MID','FWD'],basketball:['PG','SG','SF'],football:['QB','RB','WR','TE'],hockey:['C','W']};
+const MG_YOUTHGP={soccer:10,basketball:20,football:6,hockey:20};
+const MG_FORMS=[['4-4-2',4,4,2,0],['4-3-3',4,3,3,1],['4-2-3-1',4,5,1,0],['3-5-2',3,5,2,1],['5-3-2',5,3,2,-1],['4-5-1',4,5,1,-1]];
+const MG_MENT=['Very defensive','Defensive','Balanced','Attacking','Very attacking'];
+const MG_FOCUS={bal:['Balanced','Even work on every part of the game. No side effects.'],atk:['Attacking','Attackers +0.8 in matches, defenders -0.4.'],def:['Defending','Defenders +0.8 in matches, attackers -0.4.'],
+ fit:['Fitness','Faster recovery between games and fewer injuries. Development x0.9.'],yth:['Youth development','Players 21 and under develop 50% faster. Others x0.9. Team -0.3.'],prep:['Match preparation','Tactical matchups count 50% more. Development x0.9.']};
+const MG_INT=[['Light','Development x0.8. Less tiring. Fewer injuries.'],['Normal','The standard week.'],['Hard','Development x1.25. More tiring. More injuries.']];
+const MG_ROT=[['Stick with the best','Your best players start even when tired.'],['Balanced','Tired players are rested when the drop-off is big.'],['Heavy rotation','Keep legs fresh. Tired starters sit more often.']];
+const MG_STAFF={asst:['Assistant','Better tactics: +0.4 team rating per level and clearer scouting reports.'],fit:['Fitness coach','Faster recovery and fewer injuries.'],scout:['Chief scout','Shows potential more accurately and finds better players.'],youth:['Youth coach','Better academy graduates and faster development for players 21 and under.'],phys:['Physio','Shorter injuries.']};
+const MG_FAC={train:['Training ground','Every player develops faster.'],youth:['Youth academy','More and better academy graduates (soccer) or better rookie development.'],stad:['Stadium','More match-day money each season.']};
+let MGV={sq:'all',mk:'buy',pos:'ALL',tbl:'',afford:0,fin:0};
+
+// ---------- career and club state ----------
+function mgCareer(){return G.mgc||(G.mgc={mrep:G.exPlayer?40:25,w:0,d:0,l:0,gf:0,ga:0,big:null,run:0,best:0,titles:0})}
+function mgCurve(x){return Math.exp((x-70)/12)}
+function mgFairWage(p){const a=p.age||26;return Math.max(MG_MINW[G.sport],mgRd(MG_SPW[G.sport]*Math.exp((p.ovr-70)/7.6)*(a<22?.6:a>32?.8:1),2))}
+function mgBill(){return mgRd(G.roster.filter(p=>!p.loan).reduce((s,p)=>s+(p.wage||0),0)+G.roster.filter(p=>p.loan).reduce((s,p)=>s+(p.wage||0)*.5,0),2)}
+function mgStaffCost(){const M=G.mg;return Object.values(M.staff).reduce((s,l)=>s+(MGUS()?.35:M.wb*.012)*(l-1)*l,0)}
+function mgCapOf(){const M=G.mg;return MGUS()?M.cap:M.wb}
+function mgRoom(){const M=G.mg;return mgRd(mgCapOf()-mgBill()-(MGUS()?0:mgStaffCost()),2)}
+function mgP(p){if(p.wage==null){p.wage=mgFairWage(p);p.yrs=p.age>31?ri(1,2):ri(1,4)}if(p.mor==null)p.mor=clamp(62+ri(-10,10),0,100);if(p.fit==null)p.fit=100;if(p.form==null)p.form=0;if(p.gp==null){p.gp=0;p.gs=0}if(p.ovr0==null)p.ovr0=p.ovr;if(p.wr==null)p.wr=rnd();return p}
+function mgNewClub(){const t=TM(G.teamId);const rep=t.base??t.str;
+ const M={team:G.teamId,rep,chem:74,staff:{asst:1,fit:1,scout:1,youth:1,phys:1},fac:{train:clamp(1+Math.floor((rep-45)/12),1,4),youth:clamp(1+Math.floor((rep-45)/12),1,4),stad:clamp(1+Math.floor((rep-45)/12),1,4)},
+  train:{focus:'bal',int:1,ind:[]},tx:{ment:2,form:1,rot:1},xi:[],capt:null,bids:[],fa:[],youth:[],log:[],h2h:{},fin:{hist:[]},obj:[],askY:0,picks:[],sn:G.staffNames||{}};
+ G.mg=M;MGV={sq:'all',mk:'buy',pos:'ALL',tbl:'',afford:0};G.roster.forEach(p=>{delete p.wage;mgP(p)});
+ const bill=mgBill();
+ if(MGUS()){const sample=genRoster(78);M.cap=mgRd(sample.reduce((s,p)=>s+mgFairWage(p),0)*1.04,1);if(bill>M.cap*.98)M.cap=mgRd(bill*1.03,1);G.budget=mgRd(_budgetForMG(t)*.3,1);
+  M.picks=[1,2].flatMap(k=>[{y:G.year+k,r:1},{y:G.year+k,r:2}])}
+ else{M.wb=mgRd(bill*1.22+.05,2);M.wk=M.wb/mgCurve(rep);G.budget=mgRd(_budgetForMG({str:rep})*.5,1)}
+ M.fa=mgGenFA(MGUS()?6:5);G.market=genMarket();mgCareer();return M}
+function mgInit(){if(!MGT())return null;if(!G.mg||G.mg.team!==G.teamId)mgNewClub();G.roster.forEach(mgP);return G.mg}
+function mgPrestige(){const M=G.mg,t=TM(G.teamId);return mgRd(M.rep*.6+t.str*.4+mgCareer().mrep/20+(G.S&&G.S.euro?2:0),1)}
+function mgWealthTB(){return _budgetForMG({str:G.mg.rep})}
+const _budgetForMG=budgetFor;budgetFor=function(t){if(!G||G.type!=='coach'||!['soccer','basketball','football','hockey'].includes(G.sport))return _budgetForMG(t);return mgRd(_budgetForMG(t)*(MGUS()?.3:.5),1)};
+
+// ---------- lineup and team strength ----------
+function mgQ(){const C=CQ[G.sport];if(G.sport!=='soccer'||!G.mg)return C.q;const f=MG_FORMS[G.mg.tx.form]||MG_FORMS[0];return{GK:1,DEF:f[1],MID:f[2],FWD:f[3]}}
+function mgFocusAdj(p){const M=G.mg;if(!M)return 0;const a=MG_ATK[G.sport].includes(p.pos);const f=M.train.focus;return f==='atk'?(a?.8:-.4):f==='def'?(a?-.4:.8):f==='yth'?-.3:0}
+function mgEff(p){if(p.ghost)return 35;return p.ovr+(p.form||0)*.6+((p.mor??60)-60)/20-Math.max(0,85-(p.fit??100))*.12+mgFocusAdj(p)}
+function mgPickScore(p,xi){const w=[.03,.12,.28][G.mg.tx.rot]??.12;return(xi.has(p.id)?1000:0)+p.ovr+(p.form||0)*.6-Math.max(0,90-(p.fit??100))*w*2.2}
+const _lineupMG=lineup;
+lineup=function(){if(!MGT()||!G.mg)return _lineupMG();const q=mgQ();const xi=new Set(G.mg.xi||[]);const av=G.roster.filter(p=>!p.inj&&!p.loan);const st=[];
+ for(const[pos,n]of Object.entries(q)){const ps=av.filter(p=>p.pos===pos).sort((a,b)=>mgPickScore(b,xi)-mgPickScore(a,xi)).slice(0,n);st.push(...ps);for(let i=ps.length;i<n;i++)st.push({pos,ovr:35,ghost:true})}return st};
+function mgBench(){const ids=new Set(lineup().map(p=>p.id));return G.roster.filter(p=>!ids.has(p.id)&&!p.inj&&!p.loan).sort((a,b)=>mgEff(b)-mgEff(a))}
+const _coachStrMG=coachStr;
+coachStr=function(){if(!MGT()||!G.mg)return _coachStrMG();const C=CQ[G.sport],M=G.mg;const st=lineup();let sw=0,sv=0;st.forEach(p=>{const w=(C.w&&C.w[p.pos])||1;sw+=w;sv+=w*mgEff(p)});let s=sv/sw;
+ if(C.foc){const f=C.foc[G.tactic]||[];const fp=st.filter(p=>f.includes(p.pos));if(fp.length)s+=(avg(fp.map(mgEff))-s)*.4+.2}
+ if(G.sport!=='soccer'){const b=mgBench().slice(0,G.sport==='football'?6:3);s+=b.length?(avg(b.map(mgEff))-s)*.08:-1.5}
+ const cap=M.capt&&G.roster.find(p=>p.id===M.capt&&!p.inj);if(cap)s+=(cap.mor-60)/60;
+ return s+(G.morale-60)/30+(M.chem-70)/15+(M.staff.asst-1)*.4};
+
+// ---------- tactics matchups and mentality ----------
+function mgOppStyle(id){return hashStr(String(id)+':'+G.year)%3}
+function mgMatchup(opp){const o=mgOppStyle(opp),u=G.tactic;const k=(G.mg.train.focus==='prep'?1.5:1)*(1+(G.mg.staff.asst-1)*.15);if((u+1)%3===o)return 1.2*k;if((o+1)%3===u)return-1.2*k;return 0}
+let MGX=null;
+const _simScoreMG=simScore;
+simScore=function(sa,sb,home,ko){const r=_simScoreMG(sa,sb,home,ko);if(!MGX)return r;const X=MGX;MGX=null;try{mgMentality(r,X)}catch(e){}return r};
+function mgMentality(r,X){const m=X.ment-2;if(!m)return;const us=X.us,th=1-us,strong=X.d>0,a=Math.abs(m),s=G.sport;
+ if(s==='soccer'||s==='hockey'){const k=s==='hockey'?.8:1;
+  if(m>0){if(chance(a*(strong?.17:.12)*k))r[us]++;if(chance(a*(strong?.1:.16)*k))r[th]++}
+  else{if(r[th]>0&&chance(a*(strong?.1:.16)*k))r[th]--;if(r[us]>0&&chance(a*(strong?.16:.1)*k))r[us]--}
+  if(s==='hockey'&&r[0]===r[1])r[chance(.5)?us:th]++}
+ else if(s==='basketball'){r[us]+=Math.round(m*2.5+m*(strong?1.2:-.9));r[th]+=Math.round(m*2.5);if(r[0]===r[1])r[us]+=chance(.5)?2:-2}
+ else{if(m>0){if(chance(a*(strong?.16:.1)))r[us]+=7;if(chance(a*(strong?.1:.15)))r[th]+=7}else{if(r[th]>=7&&chance(a*(strong?.08:.14)))r[th]-=7;if(r[us]>=7&&chance(a*(strong?.14:.08)))r[us]-=7}if(r[0]===r[1])r[chance(.5)?0:1]+=3}}
+const _buildCtxCMG=buildCtxC;
+buildCtxC=function(d){const ctx=_buildCtxCMG(d);if(!MGT()||!G.mg)return ctx;const opp=d.home===G.teamId?d.away:d.home;const u=ctx.user,o=u==='A'?'B':'A';const b=mgMatchup(opp);ctx[u]={...ctx[u],str:ctx[u].str+b};ctx.mgx={ment:G.mg.tx.ment,us:u==='A'?0:1,d:ctx[u].str-ctx[o].str};return ctx};
+const _newLiveMG=newLive;
+newLive=function(ctx){if(ctx&&ctx.mgx&&G&&G.type==='coach')MGX=ctx.mgx;try{return _newLiveMG(ctx)}finally{MGX=null}};
+
+// ---------- cup results are kept so every round can be shown ----------
+cupRound=function(cup,userCb){const a=cup.alive,next=[];let ut=null;
+ if(a.length%2&&a.includes(G.teamId)){const ui=a.indexOf(G.teamId);if(ui===a.length-1){a[ui]=a[0];a[0]=G.teamId}}if(a.length%2)next.push(a[a.length-1]);
+ for(let i=0;i+1<a.length;i+=2){const x=a[i],y=a[i+1];if(x===G.teamId||y===G.teamId){ut=[x,y];continue}
+  const[p,q]=simScore(anyTeam(x).str,anyTeam(y).str,1);const w=p>q?x:p<q?y:(chance(.5)?x:y);next.push(w);(cup.log=cup.log||[]).push({r:cup.r,n:a.length,a:x,b:y,s:[p,q],w,pen:p===q?1:0})}
+ cup.pending=next;return ut};
+
+// ---------- after every match ----------
+const _coachAfterMG=coachAfter;
+coachAfter=function(d,R,mode){if(!MGT())return _coachAfterMG(d,R,mode);let M=null;try{M=mgInit()}catch(e){}
+ try{const e=d.e,us=R.us,sc=R.score;const res=R.pens?(R.won?'W':'L'):R.won?'W':R.draw?'D':'L';const gf=sc[us],ga=sc[1-us];const opp=d.home===G.teamId?d.away:d.home;
+  e.res=`${res} ${gf}\u2013${ga}${R.pens?' (pens)':''}`;e.home=d.home===G.teamId?1:0;
+  const cup=e.k==='cup'?G.S.cup:e.k==='euro'?G.S.euro:null;if(cup)(cup.log=cup.log||[]).push({r:cup.r,n:cup.alive.length,a:d.home,b:d.away,s:[sc[0],sc[1]],w:R.won?G.teamId:opp,pen:R.pens?1:0,u:1});
+  if(M)mgAfterMatch(res,gf,ga,opp,d)}catch(err){}
+ const out=_coachAfterMG(d,R,mode);G.board=mgRd(G.board,1);return out};
+function mgAfterMatch(res,gf,ga,opp,d){const M=G.mg,S=G.S,C=mgCareer();const st=new Set(lineup().filter(p=>!p.ghost).map(p=>p.id));const q=mgQ();
+ const[drain0,rr0]=MG_DRAIN[G.sport];const int=M.train.int;const drain=drain0*[.85,1,1.15][int];const rr=rr0+(M.staff.fit-1)*.05+(M.train.focus==='fit'?.06:0);
+ const injK=MG_INJ[G.sport]*[.7,1,1.35][int]*(1-.12*(M.staff.fit-1))*(M.train.focus==='fit'?.85:1);const dv=mgDevMul();
+ const top=new Set(),rot=new Set();const extra=G.sport==='soccer'?1:G.sport==='football'?1:2;Object.entries(q).forEach(([pos,n])=>{const L=G.roster.filter(p=>p.pos===pos&&!p.loan).sort((a,b)=>b.ovr-a.ovr);L.slice(0,n).forEach(p=>top.add(p.id));L.slice(n,n+extra).forEach(p=>rot.add(p.id))});const games=Math.max(1,...G.roster.map(p=>p.gp));
+ const rv=res==='W'?1:res==='L'?-1:0;const many=G.sport==='basketball'||G.sport==='hockey';
+ G.roster.forEach(p=>{if(p.loan)return;if(st.has(p.id)){p.gp++;p.gs++;p.fit=clamp(p.fit-drain*(.8+rnd()*.4)+(100-p.fit)*rr,25,100);p.form=clamp(p.form*.75+rv*.8+gauss()*.6,-3,3);p.mor=clamp(p.mor+(65-p.mor)*(many?.012:.03)+(many?.12:.3)+rv*(many?.15:.4),0,100);
+   const ik=injK*(p.fit<80?1+(80-p.fit)/12:1);if(!p.inj&&chance(ik)){let w=chance(.2)?ri(5,12):ri(1,4);w=Math.max(1,Math.round(w*(1-.1*(M.staff.phys-1))));p.inj=w;if(w>=5)news(`${p.name} is out for ${w} ${G.sport==='soccer'||G.sport==='football'?'weeks':'games'}.`,'bad')}
+   if(p.age<=23&&p.ovr<p.pot&&chance(.018*dv*mgPlayerDev(p)))p.ovr++}
+  else{p.fit=clamp(p.fit+(100-p.fit)*rr*1.4+2,25,100);p.form*=.85;if(!p.inj){let dm=(65-p.mor)*(many?.012:.03);if(top.has(p.id))dm-=many?.55:1.5;else if(rot.has(p.id)&&p.gs/games<.3)dm-=many?.25:.7;else if(p.age>=27&&p.age<=32)dm-=many?.05:.15;p.mor=clamp(p.mor+dm,0,100)}
+   if(p.age<=21&&p.ovr<p.pot&&chance(.008*dv*mgPlayerDev(p)))p.ovr++}
+  if(p.inj&&!st.has(p.id)&&chance(.12*(M.staff.phys-1)))p.inj=Math.max(0,p.inj-1)});
+ M.chem=clamp(M.chem+(100-M.chem)*.035,0,100);
+ const h=M.h2h[opp]=M.h2h[opp]||{w:0,d:0,l:0};h[res.toLowerCase()]++;
+ C[res.toLowerCase()]++;C.gf+=gf;C.ga+=ga;if(res==='W'){C.run++;C.best=Math.max(C.best,C.run)}else C.run=0;
+ if(res==='W'&&(!C.big||gf-ga>C.big.m))C.big={m:gf-ga,t:`${gf}\u2013${ga} vs ${anyTeam(opp).name} (${seasonLabel()})`};
+ G.roster.forEach(p=>{if(p.mor<32&&!p.req&&!p.loan&&p.age<34){p.req=1;p.listed=1;news(`${p.name} hands in a transfer request. He is unhappy with his playing time.`,'bad');M.alert=1}});
+ const w=mgWindow();if(w&&chance(.22))mgGenBids(1,true)}
+
+// ---------- transfer windows, bids and requests ----------
+function mgWeek(){const S=G.S;if(!S)return 999;const e=S.cal[S.ci];return e?e.w:999}
+function mgWindow(){const S=G.S;if(!S)return null;const w=mgWeek();
+ if(G.sport==='soccer'){if(w<4)return'summer';if(w>=20&&w<24)return'january';return null}
+ if(G.sport==='football')return w<9?'trade':null;return w<52?'trade':null}
+function mgWinName(w){return{summer:'Summer transfer window',january:'January transfer window',trade:'Trades allowed until the trade deadline'}[w]||''}
+function mgWindowTick(){const M=G.mg,S=G.S;if(!S)return;const w=mgWindow();if(!w){if(M.bids.length){M.bids=[];}return}
+ const key=w+S.year;if(!S.mgWin||S.mgWin!==key){S.mgWin=key;M.bids=[];G.market=genMarket();M.fa=mgGenFA(MGUS()?6:5);mgGenBids(ri(1,3),false)}}
+function mgBidders(p){const all=Object.values(G.world.teams).filter(t=>t.id!==G.teamId&&(G.sport!=='soccer'||t.str>=40));const big=all.filter(t=>t.str>=p.ovr-3);return big.length?big:all}
+function mgGenBids(n,alert){const M=G.mg,P=mgPrestige();if(!G.roster.length)return;const pool=G.roster.filter(p=>!p.loan&&!M.bids.some(b=>b.pid===p.id));
+ const want=pool.filter(p=>p.listed||p.req||p.ovr>=P+2||(p.age<=23&&p.pot>=P+6)).concat(shuffle(pool.slice()).slice(0,2));
+ for(let i=0;i<n&&want.length;i++){const p=want.splice(ri(0,want.length-1),1)[0];if(M.bids.some(b=>b.pid===p.id))continue;const t=pick(mgBidders(p));const v=valueOf(p);
+  const bid={id:uid(),pid:p.id,team:t.id,fee:mgRd(v*(p.listed?.7+rnd()*.3:.85+rnd()*.45),1)};
+  if(MGUS()){const g=mgP(genPerson(chance(.7)?p.pos:pick(Object.keys(CQ[G.sport].plan)),p.ovr-ri(3,8),ri(21,27)));g.wage=Math.min(g.wage,mgRd(p.wage*.8,2));bid.give=g;bid.fee=0}
+  M.bids.push(bid);if(alert){news(`${anyTeam(t.id).name} ${MGUS()?'offer a trade for':'make a bid for'} ${p.name}.`,'gold');M.alert=1}}}
+function mgAcceptBid(id){const M=G.mg;const b=M.bids.find(x=>x.id===id);if(!b)return;const p=G.roster.find(x=>x.id===b.pid);M.bids=M.bids.filter(x=>x.id!==id);if(!p)return coachHub('market');
+ G.roster=G.roster.filter(x=>x!==p);M.xi=M.xi.filter(x=>x!==p.id);if(M.capt===p.id)M.capt=null;const t=TM(b.team);if(t)t.str=clamp(t.str+.3,35,97);
+ if(b.give){const g=b.give;g.yrs=ri(1,3);G.roster.push(g);M.chem=clamp(M.chem-3,0,100);M.log.unshift({y:seasonLabel(),t:`Traded ${p.name} (${p.ovr}) to ${anyTeam(b.team).name} for ${g.name} (${g.pos}, ${g.ovr})`})}
+ else{const add=mgRd(b.fee*.85,1);G.budget=mgRd(G.budget+add,1);mgFinAdd('sales',b.fee);M.log.unshift({y:seasonLabel(),t:`Sold ${p.name} (${p.ovr}) to ${anyTeam(b.team).name} for ${mgM(b.fee)}`})}
+ if(p.ovr>=mgPrestige()+1){G.morale=clamp(G.morale-3,0,100);news(`Fans are upset to see ${p.name} go.`,'bad')}else news(`${p.name} leaves for ${anyTeam(b.team).name}.`);
+ coachRefill(true);syncTeam();coachHub('market')}
+function mgRejectBid(id,counter){const M=G.mg;const b=M.bids.find(x=>x.id===id);if(!b)return;const p=G.roster.find(x=>x.id===b.pid);let msg='';
+ if(counter&&!MGUS()){if(chance(.45)){b.fee=mgRd(b.fee*1.2,1);b.countered=1;msg=`${anyTeam(b.team).name} raise their offer to ${mgM(b.fee)}.`;mgMsg(msg);return coachHub('market')}msg=`${anyTeam(b.team).name} walk away.`}
+ else msg='Offer rejected.';M.bids=M.bids.filter(x=>x.id!==id);
+ if(p&&(p.req||p.ovr>=mgPrestige()+3)&&TM(b.team)&&TM(b.team).str>TM(G.teamId).str){p.mor=clamp(p.mor-15,0,100);msg+=` ${p.name} wanted that move. He is not happy.`}mgMsg(msg);coachHub('market')}
+let MG_MSG='';function mgMsg(t){MG_MSG=t}
+function mgFlash(){const m=MG_MSG;MG_MSG='';return m?`<p class="gold">${esc(m)}</p>`:''}
+
+// ---------- market ----------
+function mgAsk(p){return mgRd(valueOf(p)*(1.2+rnd()*.25),1)}
+function mgDemand(p){return mgRd(mgFairWage(p)*(1.08+rnd()*.25),2)}
+function mgPotRange(p,own){const M=G.mg;if(p.pot<=p.ovr||p.age>=27)return`${p.ovr}`;const w=p.sc?0:Math.max(0,[0,6,3,1][M.staff.scout]-(own?2:0));if(!w)return`${p.pot}`;const lo=Math.max(p.ovr,p.pot-w),hi=Math.min(99,p.pot+w);return lo===hi?`${lo}`:`${lo}\u2013${hi}`}
+function mgWill(p){const d=p.ovr-mgPrestige();if(d<=2)return 1;if(d>8)return 0;return 1-(d-2)/7}
+function mgWillTxt(p){const w=mgWill(p);return w>=1?'<span class="good">Interested</span>':w<=0?'<span class="bad">Club too small</span>':w>.5?'<span class="gold">Open to it</span>':'<span class="bad">Unlikely</span>'}
+const _genMarketMG=genMarket;
+genMarket=function(){if(!MGT()||!G.mg)return _genMarketMG();const C=CQ[G.sport],P=mgPrestige();const plan=Object.entries(C.plan);const out=[];const n=G.sport==='football'?18:14;const others=Object.values(G.world.teams).filter(t=>t.id!==G.teamId);
+ for(let i=0;i<n;i++){let r=rnd()*plan.reduce((s,x)=>s+x[1],0),pos=plan[0][0];for(const[k,v]of plan){r-=v;if(r<=0){pos=k;break}}
+  const c=P+ri(-9,6)+(chance(.18)?ri(5,11):0);const p=mgP(genPerson(pos,c,ri(18,33)));const near=others.filter(t=>Math.abs(t.str-p.ovr)<6);p.from=(near.length?pick(near):pick(others)).id;p.price=mgAsk(p);p.ask=mgDemand(p);out.push(p)}
+ return out.sort((x,y)=>y.ovr-x.ovr)};
+function mgGenFA(n){const P=mgPrestige?mgPrestige():60;const pl=Object.keys(CQ[G.sport].plan);return Array.from({length:n},()=>{const p=mgP(genPerson(pick(pl),P-ri(4,10),ri(25,35)));p.price=0;p.fa=1;p.ask=mgDemand(p);return p}).sort((a,b)=>b.ovr-a.ovr)}
+function mgSquadFull(){return G.roster.filter(p=>!p.loan).length>=MG_MAXSQ[G.sport]}
+function mgCanSign(p,fee,wage){if(mgSquadFull())return'Your squad is full. Sell, release or loan someone first.';if(!p.fa&&!mgWindow())return'The transfer window is closed. You can still sign free agents.';
+ if(fee>G.budget+1e-9)return`Not enough transfer budget (${mgM(G.budget)}).`;if(wage>mgRoom()+1e-9)return`Not enough ${MGUS()?'cap space':'wage budget'}: he wants ${mgM(wage)}/yr and you have ${mgM(Math.max(0,mgRoom()))}/yr free.`;return''}
+function mgSignScreen(id){const M=G.mg;const p=G.market.find(x=>x.id===id)||M.fa.find(x=>x.id===id)||(M.scouted||[]).find(x=>x.id===id);if(!p)return coachHub('market');
+ const us=MGUS()&&!p.fa;const head=us?'TRADE TARGET':p.fa?'FREE AGENT':'TRANSFER TARGET';
+ render(`<div class="topbar"><button class="btn sm" onclick="coachHub('market')">\u25c0 BACK</button><h2>${head}</h2></div><section class="panel">
+ <h2 class="mtitle">${esc(p.name)}</h2><p>${p.pos} \u00b7 age ${p.age} \u00b7 overall <b>${p.ovr}</b> \u00b7 potential ${mgPotRange(p)}${p.from&&!p.fa?` \u00b7 ${esc(anyTeam(p.from).name)}`:''}</p>
+ <p>Attitude: ${mgWillTxt(p)}. ${mgWill(p)<1?`Players weigh your club's standing (${mgPrestige()}) and your reputation.`:''}</p>
+ <div class="kpis">${us?kpi('TRADE VALUE',mgM(valueOf(p))):p.fa?'':kpi('ASKING FEE',mgM(p.price))}${kpi('WAGE DEMAND',mgM(p.ask)+'/yr')}${us?kpi('CAP SPACE',mgM(mgRoom())):kpi('BUDGET',mgM(G.budget))+kpi('WAGE ROOM',mgM(mgRoom())+'/yr')}</div>
+ ${us?`<p>In ${SP().name.toLowerCase()} you trade for players. Pick players or picks to send back. ${esc(anyTeam(p.from).name)} want equal value, and your payroll must stay under the cap.</p><button class="btn primary" onclick="mgTradeScreen('${p.id}')">BUILD A TRADE \u25b6</button>`:
+ `<div class="choices">${p.fa?`<button class="btn primary" onclick="mgSign('${p.id}',0,1)">OFFER HIS ASKING WAGE</button><button class="btn" onclick="mgSign('${p.id}',0,.9)">OFFER 10% LESS</button>`:
+ `<button class="btn primary" onclick="mgSign('${p.id}',1,1)">PAY THE ASKING FEE \u00b7 ${mgM(p.price)}</button><button class="btn" onclick="mgSign('${p.id}',.85,1)">OFFER 85% \u00b7 ${mgM(p.price*.85)}</button><button class="btn" onclick="mgSign('${p.id}',1.15,1)">OFFER 115% \u00b7 ${mgM(p.price*1.15)}</button>`}</div>`}
+ <p class="result">${mgFlash()}</p></section>`)}
+function mgSign(id,feeK,wageK){const M=G.mg;let src=G.market;let p=src.find(x=>x.id===id);if(!p){src=M.fa;p=src.find(x=>x.id===id)}if(!p&&M.scouted){src=M.scouted;p=src.find(x=>x.id===id)}if(!p)return coachHub('market');
+ const fee=p.fa?0:mgRd(p.price*feeK,1),wage=mgRd(p.ask*wageK,2);const why=mgCanSign(p,fee,wage);if(why){mgMsg(why);return mgSignScreen(id)}
+ if(p.wr>=mgWill(p)){p.refused=1;mgMsg(`${p.name} does not want to join. He is looking for a bigger club.`);return mgSignScreen(id)}
+ if(!p.fa&&feeK<1&&chance(.55)){mgMsg(`${anyTeam(p.from).name} reject the bid. They want closer to ${mgM(p.price)}.`);return mgSignScreen(id)}
+ if(wageK<1&&chance(.5)){p.ask=mgRd(p.ask*1.03,2);mgMsg(`${p.name}'s agent says no. His demand is now ${mgM(p.ask)}/yr.`);return mgSignScreen(id)}
+ G.budget=mgRd(G.budget-fee,1);mgFinAdd('fees',fee);const k=src.indexOf(p);src.splice(k,1);delete p.price;delete p.ask;delete p.refused;p.wage=wage;p.yrs=p.age>31?ri(1,2):ri(2,5);p.mor=72;p.fit=Math.max(p.fit,90);p.gp=0;p.gs=0;p.ovr0=p.ovr;const fr=p.from;delete p.from;delete p.fa;
+ if(fr&&TM(fr))TM(fr).str=clamp(TM(fr).str-.3,35,97);G.roster.push(p);M.chem=clamp(M.chem-(G.sport==='soccer'?5:4),0,100);
+ M.log.unshift({y:seasonLabel(),t:`Signed ${p.name} (${p.pos}, ${p.ovr})${fee?' for '+mgM(fee):' on a free'} \u00b7 ${mgM(wage)}/yr`});news(`Signed ${p.name} (${p.pos}, ${p.ovr}).`,'good');syncTeam();mgMsg(`${p.name} signs a ${p.yrs}-year deal. New faces take time to settle: chemistry ${Math.round(M.chem)}.`);coachHub('market')}
+// US trades
+let MG_TR={sel:{},pk:{}};
+function mgPickVal(pk){const base=valueOf({ovr:repLevel()+1,age:20});return mgRd(base*(pk.r===1?1:.3)*(pk.y>G.year+1?.85:1),1)}
+function mgTradeScreen(id,tog,pk){const M=G.mg;const p=G.market.find(x=>x.id===id);if(!p)return coachHub('market');if(tog){MG_TR.sel[tog]=!MG_TR.sel[tog]}if(pk!=null){MG_TR.pk[pk]=!MG_TR.pk[pk]}
+ const send=G.roster.filter(x=>MG_TR.sel[x.id]),picks=M.picks.filter((x,i)=>MG_TR.pk[i]);const vs=[...send.map(valueOf),...picks.map(mgPickVal)].sort((a,b)=>b-a);const sv=mgRd(vs.reduce((s,x,i)=>s+x*(i?.7:1),0),1);const need=mgRd(valueOf(p)*1.05,1);
+ const payroll=mgRd(mgBill()-send.reduce((s,x)=>s+x.wage,0)+p.wage,1);const ok=sv>=need&&payroll<=M.cap+1e-9&&G.roster.length-send.length+1<=MG_MAXSQ[G.sport];
+ render(`<div class="topbar"><button class="btn sm" onclick="MG_TR={sel:{},pk:{}};coachHub('market')">\u25c0 BACK</button><h2>BUILD A TRADE</h2></div><section class="panel">
+ <p>You get <b>${esc(p.name)}</b> (${p.pos}, ${p.ovr}, age ${p.age}, ${mgM(p.wage)}/yr) from ${esc(anyTeam(p.from).name)}.</p>
+ <p class="dim">Teams value one great player over several good ones: every piece after the first counts 70%.</p><div class="kpis">${kpi('YOU SEND',mgM(sv))}${kpi('THEY WANT',mgM(need))}${kpi('PAYROLL AFTER',mgM(payroll))}${kpi('CAP',mgM(M.cap))}</div>
+ <h3>YOUR PLAYERS</h3><div class="tw"><table><tr><th></th><th>POS</th><th>NAME</th><th>AGE</th><th>OVR</th><th>SALARY</th><th>VALUE</th></tr>${G.roster.slice().sort((a,b)=>b.ovr-a.ovr).map(x=>`<tr class="${MG_TR.sel[x.id]?'me':''}"><td><button class="btn sm" onclick="mgTradeScreen('${id}','${x.id}')">${MG_TR.sel[x.id]?'\u2713':'+'}</button></td><td>${x.pos}</td><td>${esc(x.name)}</td><td>${x.age}</td><td>${x.ovr}</td><td>${mgM(x.wage)}</td><td>${mgM(valueOf(x))}</td></tr>`).join('')}</table></div>
+ <h3>YOUR DRAFT PICKS</h3><div class="choices">${M.picks.map((x,i)=>`<button class="btn sm ${MG_TR.pk[i]?'on':''}" onclick="mgTradeScreen('${id}',null,${i})">${x.y} ROUND ${x.r} \u00b7 ${mgM(mgPickVal(x))}</button>`).join('')||'<span class="dim">None left.</span>'}</div>
+ <p class="result">${sv<need?'<span class="bad">Not enough value yet.</span>':''} ${payroll>M.cap?'<span class="bad">That puts you over the cap.</span>':''}</p>
+ <button class="btn primary big" ${ok?'':'disabled'} onclick="mgDoTrade('${id}')">PROPOSE TRADE \u25b6</button></section>`)}
+function mgDoTrade(id){const M=G.mg;const p=G.market.find(x=>x.id===id);if(!p)return coachHub('market');const send=G.roster.filter(x=>MG_TR.sel[x.id]);const pk=M.picks.filter((x,i)=>MG_TR.pk[i]);
+ G.roster=G.roster.filter(x=>!MG_TR.sel[x.id]);M.picks=M.picks.filter((x,i)=>!MG_TR.pk[i]);M.xi=M.xi.filter(x=>!MG_TR.sel[x]);if(MG_TR.sel[M.capt])M.capt=null;
+ G.market=G.market.filter(x=>x!==p);if(M.scouted)M.scouted=M.scouted.filter(x=>x!==p);const fr=p.from;delete p.from;delete p.price;delete p.ask;p.mor=70;p.gp=0;p.gs=0;p.ovr0=p.ovr;G.roster.push(p);M.chem=clamp(M.chem-4-send.length,0,100);
+ M.log.unshift({y:seasonLabel(),t:`Traded ${[...send.map(x=>x.name),...pk.map(x=>x.y+' R'+x.r+' pick')].join(', ')} to ${anyTeam(fr).name} for ${p.name} (${p.pos}, ${p.ovr})`});news(`TRADE: ${p.name} joins from ${anyTeam(fr).name}.`,'gold');
+ MG_TR={sel:{},pk:{}};coachRefill();syncTeam();mgMsg(`Trade done. ${p.name} is yours.`);coachHub('market')}
+// scouting
+function mgScout(kind){const M=G.mg;const cost=mgRd((MGUS()?.4:Math.max(.1,mgWealthTB()*.03))*(kind==='yth'?.7:1),1);if(G.budget<cost){mgMsg(`Scouting trips cost ${mgM(cost)}. Not enough money.`);return coachHub('market')}
+ if((G.S.mgScouts||0)>=3){mgMsg('Your scouts have done three trips this season already.');return coachHub('market')}G.S.mgScouts=(G.S.mgScouts||0)+1;G.budget=mgRd(G.budget-cost,1);mgFinAdd('fac',cost);
+ const P=mgPrestige(),pl=Object.keys(CQ[G.sport].plan);const others=Object.values(G.world.teams).filter(t=>t.id!==G.teamId);const found=[];
+ for(let i=0;i<3;i++){const y=kind==='yth';const p=mgP(genPerson(pick(pl),y?P-ri(8,14):P+ri(-4,4),y?ri(17,19):ri(21,29)));if(y)p.pot=clamp(P+ri(-2,8)+M.staff.scout*2,p.ovr+6,96);else if(chance(.3))p.pot=Math.max(p.pot,p.ovr+ri(2,5));
+  p.sc=1;p.from=pick(others).id;p.price=mgAsk(p)*(y?1.3:1);p.price=mgRd(p.price,1);p.ask=mgDemand(p);found.push(p)}
+ M.scouted=[...found,...(M.scouted||[])].slice(0,9);if(MGUS())G.market.unshift(...found);mgMsg(`Scouting report: ${found.map(p=>`${p.name} (${p.pos}, ${p.ovr}, pot ${p.pot})`).join(', ')}.`);MGV.mk='scout';coachHub('market')}
+
+// ---------- squad management ----------
+function mgPlayerScreen(id){const M=G.mg;const p=G.roster.find(x=>x.id===id);if(!p)return coachHub('squad');const st=new Set(lineup().map(x=>x.id));const P=mgPrestige();
+ const demand=mgRd(mgFairWage(p)*(1+(p.ovr>P?.2:0)+(p.mor<45?.15:0)),2);const ind=M.train.ind.includes(p.id);
+ const st_=p.inj?`<span class="bad">Injured (${p.inj})</span>`:p.loan?'<span class="dim">On loan</span>':st.has(p.id)?'<span class="good">Starter</span>':'Bench';
+ render(`<div class="topbar"><button class="btn sm" onclick="coachHub('squad')">\u25c0 SQUAD</button><h2>${esc(p.name)}</h2></div><section class="panel">
+ <h2 class="mtitle">${esc(p.name)} ${M.capt===p.id?'<span class="gold">(C)</span>':''}</h2><p>${p.pos} \u00b7 age ${p.age} \u00b7 ${st_}${p.req?' \u00b7 <span class="bad">Transfer request</span>':''}${p.listed&&!p.req?' \u00b7 <span class="gold">Transfer listed</span>':''}</p>
+ <div class="kpis">${kpi('OVERALL',p.ovr)}${kpi('POTENTIAL',mgPotRange(p,1))}${kpi('THIS SEASON',sgn(p.ovr-p.ovr0))}${kpi('FITNESS',Math.round(p.fit))}${kpi('MORALE',Math.round(p.mor))}${kpi('FORM',sgn(mgRd(p.form)))}</div>
+ <div class="kpis">${kpi('GAMES',p.gp)}${kpi('STARTS',p.gs)}${kpi('WAGE',mgM(p.wage)+'/yr')}${kpi('CONTRACT',p.yrs+' yr'+(p.yrs===1?'':'s'))}${kpi('VALUE',mgM(valueOf(p)))}</div>
+ <p class="dim">${p.mor<40?'He is unhappy. Players want minutes that match their ability.':p.mor>75?'He is loving life at the club.':'Settled.'} ${p.fit<75?'He needs a rest.':''}</p>
+ <h3>ACTIONS</h3><div class="choices">
+ ${p.yrs<=2&&!p.loan?`<button class="btn primary" onclick="mgRenew('${p.id}',1)">OFFER NEW CONTRACT \u00b7 ${mgM(demand)}/yr</button><button class="btn" onclick="mgRenew('${p.id}',.9)">OFFER 10% LESS</button>`:''}
+ <button class="btn" onclick="mgXI('${p.id}')">${M.xi.includes(p.id)?'REMOVE FROM LOCKED LINEUP':'LOCK INTO THE LINEUP'}</button>
+ ${M.capt===p.id?'':`<button class="btn" onclick="mgCapt('${p.id}')">MAKE CAPTAIN</button>`}
+ <button class="btn" onclick="mgInd('${p.id}')">${ind?'END EXTRA TRAINING':'EXTRA INDIVIDUAL TRAINING'}</button>
+ ${p.listed?`<button class="btn" onclick="mgList('${p.id}',0)">TAKE OFF THE TRANSFER LIST</button>`:`<button class="btn" onclick="mgList('${p.id}',1)">${MGUS()?'PUT ON THE TRADE BLOCK':'TRANSFER LIST HIM'}</button>`}
+ ${!MGUS()&&p.age<=23&&!p.loan?`<button class="btn" onclick="mgLoan('${p.id}')">LOAN OUT FOR THE SEASON</button>`:''}
+ ${!MGUS()&&mgWindow()?`<button class="btn" onclick="mgQuickSell('${p.id}')">SELL NOW \u00b7 ${mgM(valueOf(p)*.7)}</button>`:''}
+ <button class="btn" onclick="mgRelease('${p.id}')">RELEASE \u00b7 costs ${mgM(p.wage*p.yrs*.5)}</button></div>
+ <p class="result">${mgFlash()}</p></section>`)}
+function mgCapt(id){const p=G.roster.find(x=>x.id===id);if(!p)return;G.mg.capt=id;mgMsg(`${p.name} is your new captain.`);mgPlayerScreen(id)}
+function mgXI(id){const M=G.mg;if(M.xi.includes(id))M.xi=M.xi.filter(x=>x!==id);else{M.xi.push(id);const p=G.roster.find(x=>x.id===id);const same=M.xi.map(x=>G.roster.find(y=>y.id===x)).filter(x=>x&&x.pos===p.pos);const q=mgQ()[p.pos]||1;if(same.length>q)M.xi=M.xi.filter(x=>x!==same[0].id)}mgPlayerScreen(id)}
+function mgInd(id){const M=G.mg;if(M.train.ind.includes(id))M.train.ind=M.train.ind.filter(x=>x!==id);else{if(M.train.ind.length>=3){mgMsg('Only three players can get extra training at once.');return mgPlayerScreen(id)}M.train.ind.push(id)}mgPlayerScreen(id)}
+function mgList(id,on){const p=G.roster.find(x=>x.id===id);if(!p)return;p.listed=on?1:0;if(!on&&p.req){p.mor=clamp(p.mor-8,0,100)}if(on)p.mor=clamp(p.mor-4,0,100);mgMsg(on?`${p.name} is available. Offers arrive while the window is open.`:'Taken off the list.');mgPlayerScreen(id)}
+function mgLoan(id){const p=G.roster.find(x=>x.id===id);if(!p)return;if(!mgWindow()){mgMsg('Loans need an open transfer window.');return mgPlayerScreen(id)}p.loan=1;p.listed=0;p.req=0;p.mor=clamp(p.mor+10,0,100);G.mg.xi=G.mg.xi.filter(x=>x!==id);G.mg.log.unshift({y:seasonLabel(),t:`${p.name} loaned out for the season`});news(`${p.name} goes out on loan to get games.`);coachRefill(true);mgPlayerScreen(id)}
+function mgQuickSell(id){const M=G.mg;const p=G.roster.find(x=>x.id===id);if(!p||!mgWindow())return;const fee=mgRd(valueOf(p)*.7,1);const t=pick(mgBidders(p));G.roster=G.roster.filter(x=>x!==p);M.xi=M.xi.filter(x=>x!==id);if(M.capt===id)M.capt=null;G.budget=mgRd(G.budget+fee*.85,1);mgFinAdd('sales',fee);
+ M.log.unshift({y:seasonLabel(),t:`Sold ${p.name} (${p.ovr}) to ${t.name} for ${mgM(fee)}`});news(`${p.name} sold to ${t.name}.`);coachRefill(true);syncTeam();mgMsg(`${p.name} sold for ${mgM(fee)}.`);coachHub('squad')}
+function mgRelease(id){const M=G.mg;const p=G.roster.find(x=>x.id===id);if(!p)return;const cost=mgRd(p.wage*p.yrs*.5,2);if(cost>G.budget+1e-9&&!MGUS()){mgMsg(`Paying off his contract costs ${mgM(cost)}. Not enough budget.`);return mgPlayerScreen(id)}
+ G.budget=mgRd(G.budget-cost,1);mgFinAdd('fees',cost);G.roster=G.roster.filter(x=>x!==p);M.xi=M.xi.filter(x=>x!==id);if(M.capt===id)M.capt=null;M.log.unshift({y:seasonLabel(),t:`Released ${p.name}`});news(`${p.name} is released.`);coachRefill(true);syncTeam();mgMsg(`${p.name} released.`);coachHub('squad')}
+function mgRenew(id,k,back){const p=G.roster.find(x=>x.id===id);if(!p)return;const P=mgPrestige();const demand=mgRd(mgFairWage(p)*(1+(p.ovr>P?.2:0)+(p.mor<45?.15:0)),2);const offer=mgRd(demand*k,2);const yrs=p.age>31?ri(1,2):ri(2,4);
+ const done=m=>{mgMsg(m);back?back():mgPlayerScreen(id)};
+ if(p.mor<30||p.req)return done(`${p.name} will not talk. He wants out.`);
+ if(p.ovr>P+5&&p.wr<.65)return done(`${p.name} turns it down. He thinks he has outgrown the club.`);
+ const extra=offer-p.wage;if(extra>mgRoom()+1e-9)return done(`You cannot afford it: the raise needs ${mgM(extra)}/yr of ${MGUS()?'cap space':'wage budget'}.`);
+ if(k<1&&chance(.5))return done(`${p.name}'s agent rejects the offer.`);
+ p.wage=offer;p.yrs=yrs+(G.S&&G.S.reviewed?1:0);p.leave=0;p.mor=clamp(p.mor+6,0,100);news(`${p.name} signs a new ${yrs}-year deal.`,'good');done(`${p.name} signs a new ${yrs}-year deal at ${mgM(offer)}/yr.`)}
+const _coachRefillMG=coachRefill;
+coachRefill=function(cheap){if(!MGT()||!G.mg)return _coachRefillMG(cheap);const C=CQ[G.sport];const out=[];const tgt=cheap?mgQ():C.plan;const P=mgPrestige();
+ for(const[pos,q]of Object.entries(tgt)){while(G.roster.filter(p=>p.pos===pos&&!p.loan).length<q){const p=mgP(genPerson(pos,P-6-(cheap?2:0)+gauss()*2.5,ri(22,31)));p.wage=MG_MINW[G.sport];p.yrs=ri(1,2);G.roster.push(p);out.push(`Signed ${p.name} (${pos}, ${p.ovr}) on a free to fill the squad`)}}
+ return out};
+
+// ---------- development ----------
+function mgDevMul(){const M=G.mg;return(.8+.1*M.fac.train)*[.8,1,1.25][M.train.int]*(['fit','prep'].includes(M.train.focus)?.9:1)}
+function mgPlayerDev(p){const M=G.mg;let k=1;if(p.age<=21)k*=1+.15*(M.staff.youth-1)+(M.train.focus==='yth'?.5:0);else if(M.train.focus==='yth')k*=.9;if(M.train.ind.includes(p.id))k*=1.4;return k}
+function mgDevelop(p,share){const sp=SP(),M=G.mg,a=p.age;let g;if(a<=21)g=ri(1,5);else if(a<=24)g=ri(0,3);else if(a<=sp.peak[1])g=ri(-1,1);else g=-ri(1,a>=33?5:3);
+ if(g>0){const pm=p.loan?1.1:share>.6?1.15:share>.25?1:.7;g=Math.round(g*mgDevMul()*mgPlayerDev(p)*pm+rnd()-.5);p.ovr=Math.min(Math.max(p.pot,p.ovr),p.ovr+g);if(p.ovr>=p.pot&&a<=23&&chance(.25))p.pot++}
+ else if(g<0){g=Math.round(g*(1-.06*(M.fac.train-1)));p.ovr+=g}p.ovr=clamp(p.ovr,35,97);return g}
+
+// ---------- season start, objectives, finances ----------
+function mgFinCur(){const M=G.mg;const y=seasonLabel();if(!M.fin.cur||M.fin.cur.y!==y)M.fin.cur={y,gate:0,tv:0,spons:0,prize:0,sales:0,wages:0,staff:0,fees:0,fac:0};return M.fin.cur}
+function mgFinAdd(k,v){if(!G.mg)return;const f=mgFinCur();f[k]=mgRd((f[k]||0)+v,2)}
+function mgSeasonStart(){const M=mgInit();if(!M)return;const S=G.S;if(S.mgStarted)return;S.mgStarted=1;
+ G.roster.forEach(p=>{p.gp=0;p.gs=0;p.ovr0=p.ovr;p.fit=Math.max(p.fit,92);p.form=0});M.train.ind=M.train.ind.filter(id=>G.roster.some(p=>p.id===id));M.xi=M.xi.filter(id=>G.roster.some(p=>p.id===id));
+ const exp=S.exp||expectedRank();const o=[{k:'lg',t:`Finish ${ord(exp)} or better`,v:exp}];
+ if(G.sport==='soccer'){const li=userLg(S);if(S.cup)o.push({k:'cup',t:`Reach the FA Cup ${li===0?'quarterfinal':'fifth round'}`,v:li===0?8:16})}
+ else o.push({k:'po',t:exp<=8?'Make the playoffs':'Win more games than last season',v:exp<=8?1:0,last:G.mg.lastW||0});
+ o.push({k:'wage',t:MGUS()?'Stay under the salary cap':'Keep the wage bill inside the wage budget'});o.push({k:'yth',t:`Give two players aged 21 or under at least ${MG_YOUTHGP[G.sport]} games`});
+ M.obj=o;M.askY=0;mgFinCur()}
+const _startSeasonMG=startSeason;startSeason=function(){_startSeasonMG();try{if(MGT())mgSeasonStart()}catch(e){}};
+function mgObjDone(o,final){const S=G.S,M=G.mg;
+ if(o.k==='lg'){const r=userRank()||99;return r<=o.v?1:final?-1:0}
+ if(o.k==='cup'){const c=S.cup;if(!c)return 0;if(c.alive.includes(G.teamId)&&c.alive.length<=o.v)return 1;if(!c.alive.includes(G.teamId)){const best=(c.log||[]).filter(x=>x.u).map(x=>x.n);const reached=best.length?Math.min(...best):64;return reached<=o.v?1:-1}return final?-1:0}
+ if(o.k==='po'){if(o.v){if(S.po)return S.po.inPO?1:-1;return final?-1:0}const t=S.lgs[0].table[G.teamId];return t&&t.w>o.last?1:final?-1:0}
+ if(o.k==='wage')return mgRoom()>=-1e-9?(final?1:0):-1;
+ if(o.k==='yth'){const n=G.roster.filter(p=>p.age<=21&&p.gp>=MG_YOUTHGP[G.sport]).length;return n>=2?1:final?-1:0}return 0}
+function mgObjHTML(final){const M=G.mg;return`<ul class="news">${M.obj.map(o=>{const s=mgObjDone(o,final);return`<li class="${s>0?'good':s<0?'bad':''}">${s>0?'\u2713':s<0?'\u2717':'\u2026'} ${esc(o.t)}</li>`}).join('')}</ul>`}
+
+// ---------- season end: objectives, rep, contracts screen, offseason ----------
+const _coachSEMG=coachSeasonEnd;
+coachSeasonEnd=function(){if(!MGT())return _coachSEMG();mgInit();const was=G.S&&G.S.reviewed;let block='';
+ if(!was){const M=G.mg,C=mgCareer();const res=M.obj.slice(1).map(o=>mgObjDone(o,true));const met=res.filter(x=>x>0).length,miss=res.filter(x=>x<0).length;
+  G.S.mgObj={met,miss,html:mgObjHTML(true)}}
+ _coachSEMG();G.board=mgRd(G.board,1);
+ if(!was){const M=G.mg,C=mgCareer(),S=G.S;const pz=Math.round((12-Math.min(userRank()||12,12))*.8);G.budget=mgRd(G.budget-pz+pz*clamp(mgWealthTB()/40,.15,1),1);const o=S.mgObj;G.board=clamp(mgRd(G.board+o.met*3-o.miss*3,1),0,100);
+  const rk=userRank()||10,exp=S.exp||rk;const T=S.T||[];C.mrep=clamp(mgRd(C.mrep+clamp((exp-rk)*.8,-5,6)+T.length*4,1),0,100);C.titles+=T.length;
+  M.rep=mgRd(M.rep+clamp((exp-rk)*.35+T.length*1.2,-2.5,3)+(TM(G.teamId).str-M.rep)*.12,1);M.lastW=(S.lgs[0]&&S.lgs[MGUS()?0:Math.max(0,userLg(S))].table[G.teamId]||{}).w||0;
+  try{const p=document.querySelector('section.panel');const b=p&&p.querySelector('button.btn.primary.big');const h=`<h3>BOARD OBJECTIVES</h3>${o.html}<p>Objectives met ${o.met}, missed ${o.miss} (board ${sgn(o.met*3-o.miss*3)}). Manager reputation <b>${Math.round(C.mrep)}</b>. Club standing <b>${Math.round(M.rep)}</b>.</p>`;if(b)b.insertAdjacentHTML('beforebegin',h)}catch(e){}}};
+function mgContractScreen(){const M=G.mg;const exp=G.roster.filter(p=>p.yrs<=1&&!p.loan);if(!exp.length){G.S.mgContracts=1;return offseasonCoach()}
+ const P=mgPrestige();render(`<div class="topbar"><h2>CONTRACTS ENDING</h2></div><section class="panel"><span class="evhead">DECISIONS</span>
+ <p>These deals end this summer. Anyone you do not re-sign leaves for free. ${MGUS()?'Cap space':'Wage room'}: <b>${mgM(mgRoom())}/yr</b>.</p>
+ <div class="tw"><table><tr><th>POS</th><th>NAME</th><th>AGE</th><th>OVR</th><th>NOW</th><th>WANTS</th><th>STATUS</th><th></th></tr>${exp.map(p=>{const d=mgRd(mgFairWage(p)*(1+(p.ovr>P?.2:0)+(p.mor<45?.15:0)),2);const no=p.mor<30||p.req||(p.ovr>P+5&&p.wr<.65);
+  return`<tr><td>${p.pos}</td><td>${esc(p.name)}</td><td>${p.age}</td><td>${p.ovr}</td><td>${mgM(p.wage)}</td><td>${mgM(d)}</td><td>${p.yrs>1?'<span class="good">Re-signed</span>':no?'<span class="bad">Wants to leave</span>':p.age>=SP().retire[0]?'<span class="dim">May retire</span>':'Open to staying'}</td><td>${p.yrs>1||no?'':`<button class="btn sm" onclick="mgRenew('${p.id}',1,mgContractScreen)">RE-SIGN</button>`}</td></tr>`}).join('')}</table></div>
+ <p class="result">${mgFlash()}</p><div class="choices"><button class="btn" onclick="mgRenewAll()">RE-SIGN EVERYONE WHO WILL STAY</button></div><button class="btn primary big" onclick="G.S.mgContracts=1;offseasonCoach()">CONTINUE TO THE OFF-SEASON \u25b6</button></section>`)}
+function mgRenewAll(){const out=[];G.roster.filter(p=>p.yrs<=1&&!p.loan).sort((a,b)=>b.ovr-a.ovr).forEach(p=>{let m='';mgRenew(p.id,1,()=>{});m=MG_MSG;MG_MSG='';if(p.yrs>1)out.push(p.name)});mgMsg(out.length?`Re-signed: ${out.join(', ')}.`:'Nobody else will sign.');mgContractScreen()}
+const _offseasonMG=offseasonCoach;
+offseasonCoach=function(){if(!MGT())return _offseasonMG();const M=mgInit();if(G.S&&G.S.offDone){startSeason();return coachHub('home')}
+ if(!G.S.mgContracts)return mgContractScreen();G.S.offDone=1;const sp=SP(),nw=[],gone=[];const C=mgCareer();
+ // finances for the season just played
+ const f=mgFinCur(),wb=MGUS()?M.cap:M.wb;f.wages=mgRd(mgBill(),2);f.staff=mgRd(mgStaffCost(),2);const base=MGUS()?M.cap*1.15:wb/0.62;f.tv=mgRd(base*.42,2);f.gate=mgRd(base*.3*(1+.06*(M.fac.stad-1)),2);f.spons=mgRd(base*.2*(1+C.mrep/200),2);const rk=userRank()||10;f.prize=mgRd(base*.08*clamp((12-rk)/10,0,1.1),2);
+ f.net=mgRd(f.tv+f.gate+f.spons+f.prize+f.sales-f.wages-f.staff-f.fees-f.fac,2);M.fin.hist.unshift(f);M.fin.hist=M.fin.hist.slice(0,10);
+ G.age++;G.year++;G.seasonsPlayed++;
+ // ageing and development
+ G.roster.forEach(p=>{p.inj=0;p.age++;const share=p.gp?p.gs/Math.max(1,(G.S.lgs[MGUS()?0:Math.max(0,userLg(G.S))].table[G.teamId]||{p:1}).p):0;const g=mgDevelop(p,share);if(g>=4)nw.push(`${p.name} jumps to ${p.ovr} (+${g}).`);else if(g<=-3)nw.push(`${p.name} is slowing down: ${p.ovr} (${g}).`);p.yrs--});
+ // loans return
+ G.roster.filter(p=>p.loan).forEach(p=>{p.loan=0;nw.push(`${p.name} is back from his loan (${p.ovr}).`)});
+ // retirements
+ const ret=G.roster.filter(p=>p.age>sp.retire[1]||(p.age>sp.retire[0]&&chance(.4)));ret.forEach(p=>gone.push(`${p.name} retires.`));G.roster=G.roster.filter(p=>!ret.includes(p));
+ // contracts run out
+ const free=G.roster.filter(p=>p.yrs<=0);free.forEach(p=>{const t=pick(mgBidders(p));gone.push(`${p.name} (${p.ovr}) leaves on a free${t?' to '+t.name:''}.`);M.log.unshift({y:seasonLabel(G.year-1),t:`${p.name} left on a free transfer`})});G.roster=G.roster.filter(p=>p.yrs>0);
+ // unhappy players force moves
+ const force=G.roster.filter(p=>(p.req&&p.mor<35&&chance(.6))||(p.ovr>=mgPrestige()+6&&p.wr<.35&&chance(.5)));force.forEach(p=>{const t=pick(mgBidders(p));const fee=MGUS()?0:mgRd(valueOf(p)*.75,1);G.budget=mgRd(G.budget+fee*.85,1);gone.push(`${p.name} forces a move to ${t.name}${fee?' for '+mgM(fee):''}.`);M.log.unshift({y:seasonLabel(G.year-1),t:`${p.name} forced a move to ${t.name}`});if(t)t.str=clamp(t.str+.3,35,97)});
+ G.roster=G.roster.filter(p=>!force.includes(p));G.roster.forEach(p=>{if(p.req&&!force.includes(p)){p.mor=clamp(p.mor+8,0,100)}if(p.mor<50)p.mor=clamp(p.mor+10,0,100);else p.mor=clamp(p.mor-3,0,100)});
+ M.xi=M.xi.filter(id=>G.roster.some(p=>p.id===id));if(M.capt&&!G.roster.some(p=>p.id===M.capt))M.capt=null;
+ // academy (soccer) or draft (US)
+ if(!MGUS()){M.youth=M.youth.filter(y=>{y.age++;return y.age<=19});const n=1+Math.floor(M.fac.youth/2)+(chance(.5)?1:0);for(let i=0;i<n;i++){const pos=pick(Object.keys(CQ.soccer.plan));const y=mgP(genPerson(pos,M.rep-16+M.fac.youth*1.5+ri(-3,3),ri(15,17)));y.pot=clamp(Math.round(M.rep-3+M.fac.youth*2+M.staff.youth*2+ri(-6,10)),y.ovr+5,95);y.wage=MG_MINW.soccer;y.yrs=3;M.youth.push(y)}
+  M.youth=M.youth.slice(-8);nw.push(`${n} academy graduate${n>1?'s':''} join the youth squad. See the CLUB tab.`)}
+ else{M.draftPend=1;M.picks=M.picks.filter(x=>x.y>=G.year);const ny=G.year+2;if(!M.picks.some(x=>x.y===ny))M.picks.push({y:ny,r:1},{y:ny,r:2})}
+ // staff wages for US come from club funds
+ if(MGUS()){const sc=mgStaffCost();if(sc>G.budget){Object.keys(M.staff).forEach(k=>{if(M.staff[k]>1){M.staff[k]--}});nw.push('Club funds could not cover staff wages. Some staff left.')}else G.budget=mgRd(G.budget-sc,1)}
+ // promotion/relegation moves club standing
+ if(G.sport==='soccer'){const t=TM(G.teamId);const dm=divMid(t);if(G.S.releg)M.rep=Math.min(M.rep,dm+3);else M.rep=Math.max(M.rep,dm-6)}
+ driftWorld();
+ // new budgets
+ const boardF=clamp(G.board/60,.6,1.3);
+ if(MGUS()){M.cap=mgRd(M.cap*1.04,1);G.budget=mgRd(G.budget+_budgetForMG({str:M.rep})*.25*boardF,1)}
+ else{M.wb=mgRd(clamp(M.wk*mgCurve(M.rep)*(1+.03*(M.fac.stad-1))*clamp(.9+boardF*.1,.95,1.05),M.wb*.85,M.wb*1.3),2);const left=Math.max(0,G.budget);G.budget=mgRd(Math.min(left*.5,mgWealthTB()*1.2)+mgWealthTB()*.6*boardF,1)}
+ nw.push(...coachRefill());
+ G.roster.forEach(p=>{if(p.wage>0&&p.yrs>0&&p.age>=22&&p.wage<mgFairWage(p)*.6)p.mor=clamp(p.mor-6,0,100)});
+ G.market=genMarket();M.fa=mgGenFA(MGUS()?8:6);M.scouted=[];M.chem=clamp(M.chem+6,0,100);G.morale=Math.round((G.morale+60)/2);syncTeam();
+ if(G.age>=70)return careerEnd('At 70, you finally step away.');const sacked=G.board<20;
+ const fin=`<p>${MGUS()?`Salary cap <b>${mgM(M.cap)}</b> \u00b7 payroll ${mgM(mgBill())} \u00b7 club funds ${mgM(G.budget)}`:`Transfer budget <b>${mgM(G.budget)}</b> \u00b7 wage budget ${mgM(M.wb)}/yr \u00b7 wage bill ${mgM(mgBill())}/yr`}.</p>`;
+ infoScreen('OFF-SEASON',sacked?'The board has seen enough':'Summer report',`${fin}${gone.length?`<h3>DEPARTURES</h3>${gone.map(n=>`<p>${esc(n)}</p>`).join('')}`:''}${nw.length?`<h3>SQUAD NEWS</h3>${nw.map(n=>`<p>${esc(n)}</p>`).join('')}`:''}`,'CONTINUE',()=>{
+  if(sacked){mile(`Sacked by ${TM(G.teamId).name}.`);mgCareer().mrep=clamp(mgCareer().mrep-8,0,100);return jobOffers('sacked')}
+  const after=()=>{if((G.board>=75||(G.hist.slice(-1)[0].T||[]).length||mgCareer().mrep>=60&&chance(.3))&&chance(.6))return jobOffers('promo');startSeason();coachHub('home')};
+  if(MGUS()&&M.draftPend)return mgDraftScreen(after);after()})};
+// draft (US sports)
+let MG_DR=null;
+function mgDraftScreen(after){const M=G.mg;if(after)MG_DR={after,picks:M.picks.filter(x=>x.y===G.year).sort((a,b)=>a.r-b.r),pool:null};const D=MG_DR;if(!D||!D.picks.length){M.draftPend=0;M.picks=M.picks.filter(x=>x.y>G.year);const a=D&&D.after;MG_DR=null;return a?a():coachHub('home')}
+ const pk=D.picks[0];const N=Object.keys(G.world.teams).length;const prev=(G.hist.slice(-1)[0]||{});const tb=G.S&&G.S.lgs[0]?sorted(G.S.lgs[0].table,G.S.lgs[0].ids).reverse():[];let slot=Math.max(1,tb.indexOf(G.teamId)+1||Math.ceil(N/2));if(G.S&&G.S.po&&G.S.po.champ===G.teamId)slot=N;
+ if(!D.pool){const q=(1-(slot-1)/N)*(pk.r===1?1:.35);D.pool=Array.from({length:5},()=>{const p=mgP(genPerson(pick(Object.keys(CQ[G.sport].plan)),58+q*12+ri(-3,3),ri(19,22)));p.pot=clamp(Math.round(p.ovr+ri(5,14)+q*6),p.ovr+3,95);p.wage=mgRd(MG_MINW[G.sport]*(pk.r===1?1.6+q*2:1),2);p.yrs=pk.r===1?4:3;return p}).sort((a,b)=>b.pot-a.pot)}
+ render(`<div class="topbar"><h2>${G.year} DRAFT</h2></div><section class="panel"><span class="evhead">ROUND ${pk.r} \u00b7 PICK ${pk.r===1?slot:slot+N}</span><p>Pick a prospect. Potential is a scout's guess.</p>
+ <div class="pickgrid two">${D.pool.map((p,i)=>`<button class="pick" onclick="mgDraftPick(${i})">${esc(p.name)}<small>${p.pos} \u00b7 age ${p.age} \u00b7 overall ${p.ovr} \u00b7 potential ${mgPotRange(p)} \u00b7 rookie deal ${mgM(p.wage)}/yr</small></button>`).join('')}</div>
+ <button class="btn" onclick="mgDraftPick(-1)">TRADE THE PICK AWAY FOR CLUB FUNDS</button></section>`)}
+function mgDraftPick(i){const D=MG_DR,M=G.mg;const pk=D.picks.shift();if(i>=0){const p=D.pool[i];G.roster.push(p);news(`Drafted ${p.name} (${p.pos}) in round ${pk.r}.`,'good');M.log.unshift({y:String(G.year),t:`Drafted ${p.name} (${p.pos}, ${p.ovr}, round ${pk.r})`})}
+ else{const v=mgRd(pk.r===1?2:.6,1);G.budget=mgRd(G.budget+v,1);M.log.unshift({y:String(G.year),t:`Traded a round ${pk.r} pick for ${mgM(v)} of club funds`})}D.pool=null;mgDraftScreen()}
+
+// ---------- the hub ----------
+const _coachHubMG=coachHub;
+coachHub=function(tab){if(!MGT())return _coachHubMG(tab);if(tab)CTABC=tab;mgInit();if(MGUS()&&G.mg.draftPend&&!MG_DR&&G.S&&!G.S.reviewed)return mgDraftScreen(()=>coachHub('home'));if(G.S)mgSeasonStart();syncTeam();mgWindowTick();save();const d=peekNext();if(d.e)rollEvC(d.e);PEND=d;const t=TM(G.teamId);
+ const tabs=[['home','OVERVIEW'],['squad','SQUAD'],['tactics','TACTICS'],['training','TRAINING'],['market',MGUS()?'TRADES':'TRANSFERS'],['finance','FINANCES'],['club','CLUB'],['table','TABLES'],['league','LEAGUE'],['fix','FIXTURES'],['career','CAREER']];
+ render(`<div class="topbar"><button class="btn sm" onclick="home()">\u25c0 MENU</button><h2>${esc(t.name)} \u00b7 ${seasonLabel()}</h2></div>${scene(G.sport,t.color)}
+ ${coachNext(d)}<nav class="tabs">${tabs.map(([k,n])=>`<button class="btn sm ${CTABC===k?'on':''}" onclick="coachHub('${k}')">${n}</button>`).join('')}</nav><section class="panel">${coachTab(CTABC)}</section>`)};
+function mgIssues(){const M=G.mg;const out=[];if(M.bids.length)out.push(`${M.bids.length} offer${M.bids.length>1?'s':''} for your players`);const rq=G.roster.filter(p=>p.req).length;if(rq)out.push(`${rq} transfer request${rq>1?'s':''}`);
+ const inj=G.roster.filter(p=>p.inj).length;if(inj)out.push(`${inj} injured`);const tired=lineup().filter(p=>!p.ghost&&p.fit<72).length;if(tired)out.push(`${tired} tired starter${tired>1?'s':''}`);if(mgRoom()<0)out.push(MGUS()?'over the cap':'over the wage budget');return out}
+const _coachNextMG=coachNext;
+coachNext=function(d){if(!MGT()||!G.mg)return _coachNextMG(d);const M=G.mg;if(d.k==='end')return _coachNextMG(d);
+ let body='';if(d.k==='match'){const home=d.home===G.teamId;const opp=home?d.away:d.home;const o=mgOppStyle(opp),sp=SP();const b=mgMatchup(opp);const h=M.h2h[opp];
+  body=`<div class="fixture"><span class="comp">${esc(d.comp)}${d.label?' \u00b7 '+esc(d.label):''}</span><span class="vs"><b>${esc(TM(G.teamId).name)}</b> ${home?'vs':'at'} <b>${esc(d.oppName)}</b></span><span class="dim">Their rating ${Math.round(anyTeam(opp).str)} \u00b7 yours ${Math.round(coachStr())} \u00b7 ${MG_MENT[M.tx.ment].toLowerCase()} ${sp.tactics[G.tactic].n}${G.sport==='soccer'?' \u00b7 '+MG_FORMS[M.tx.form][0]:''}</span>
+  <span class="dim">Scouting report: they usually play <b>${sp.tactics[o].n}</b>. ${b>0?'<span class="good">Your tactic has the edge.</span>':b<0?`<span class="bad">That beats your tactic. ${sp.tactics[(o+2)%3].n} would counter it.</span>`:'An even tactical matchup.'}${h?` \u00b7 your record vs them ${h.w}-${h.d?h.d+'-':''}${h.l}`:''}</span></div>`}
+ const w=mgWindow();const is=mgIssues();
+ return`<section class="panel"><span class="evhead">NEXT UP</span>${body}${d.e&&d.e.ev>=0&&!d.e.evDone?'<p class="gold">Something needs your attention before this one.</p>':''}${w?`<p class="gold">${mgWinName(w)} is open.</p>`:''}${is.length?`<p class="dim">Needs attention: ${esc(is.join(' \u00b7 '))}</p>`:''}
+ <div class="row"><button class="btn primary big" onclick="coachPlay('live')">GO TO THE SIDELINE \u25b6</button><button class="btn" onclick="coachPlay('quick')">QUICK SIM</button><button class="btn" onclick="coachSimTo()">SIM TO NEXT EVENT \u25b6\u25b6</button></div>
+ <div class="kpis">${kpi('BOARD',Math.round(G.board))}${kpi('MORALE',Math.round(G.morale))}${kpi('CHEMISTRY',Math.round(M.chem))}${MGUS()?kpi('CAP SPACE',mgM(mgRoom())):kpi('BUDGET',mgM(G.budget))+kpi('WAGE ROOM',mgM(mgRoom()))}${kpi('POSITION',ord(userRank()||1))}${kpi('TARGET',ord(G.S.exp||expectedRank()))}</div></section>`};
+coachSimTo=function(){const items=[];let n=0;if(G.mg)G.mg.alert=0;while(n<60){const d=peekNext();if(d.k==='end'||d.k==='window'||d.k==='trade')break;rollEvC(d.e);if(d.e.ev>=0&&!d.e.evDone)break;if(G.S.sacked)break;if(G.mg&&G.mg.alert&&n>0)break;
+  let it;if(d.k==='race')raceWeekend(d.e.i,false,o=>it=coachAfterRace(d,o,'sim'));else{const ctx=buildCtxC(d);ctx.onDone=R=>{it=coachAfter(d,R,'sim')};quickMatch(ctx)}if(it)items.push(it);n++;if(MGT()&&G.mg&&mgWindowEdge())break}
+ if(G.mg)G.mg.alert=0;if(!items.length)return coachPlay('quick');tickerScreen({title:`${seasonLabel()} \u00b7 SIMULATED`,head:TM(G.teamId).name,items,btn:'BACK TO HUB',onDone:()=>G.S.sacked?sackedNow():coachHub()})};
+function mgWindowEdge(){const S=G.S,w=mgWindow();const k=w?w+S.year:'';const was=S.mgEdge||'';S.mgEdge=k;return k&&k!==was&&k!==S.mgWin}
+
+// ---------- tabs ----------
+const _coachTabMG=coachTab;
+coachTab=function(k){if(!MGT()||!G.mg)return _coachTabMG(k);try{const f={home:mgTabHome,squad:mgTabSquad,tactics:mgTabTactics,training:mgTabTraining,market:mgTabMarket,finance:mgTabFinance,club:mgTabClub,fix:mgTabFix,career:mgTabCareer}[k];if(f)return mgFlash()+f()}catch(e){return`<p class="bad">Something went wrong on this tab.</p>`}return _coachTabMG(k)};
+function mgSub(cur,list,key,tab){return`<div class="tabs">${list.map(([k,n])=>`<button class="btn sm ${cur===k?'on':''}" onclick="MGV.${key}='${k}';coachHub('${tab}')">${n}</button>`).join('')}</div>`}
+function mgTabHome(){const M=G.mg,C=mgCareer(),S=G.S,t=TM(G.teamId);const last=S.ulog.slice(-5);const st=lineup().filter(p=>!p.ghost);
+ const sec=G.board>=70?'<span class="good">Safe</span>':G.board>=45?'Stable':G.board>=25?'<span class="gold">Under pressure</span>':'<span class="bad">On the brink</span>';
+ return`<p>${esc(G.name)}, age ${G.age}. ${G.jobs} job${G.jobs>1?'s':''}. Legacy ${fmt(G.legacy)}. Manager reputation <b>${Math.round(C.mrep)}</b>/100 \u00b7 club standing <b>${Math.round(M.rep)}</b> \u00b7 job security ${sec}.</p>
+ <div class="kpis">${kpi('RECORD',`${C.w}-${C.d}-${C.l}`)}${kpi('FORM',last.map(l=>l.res).join(' ')||'\u2013')}${kpi('SQUAD',G.roster.filter(p=>!p.loan).length+'/'+MG_MAXSQ[G.sport])}${kpi('AVG AGE',mgRd(avg(G.roster.map(p=>p.age))))}${kpi('INJURED',G.roster.filter(p=>p.inj).length)}</div>
+ <h3>BOARD OBJECTIVES</h3>${mgObjHTML(false)}
+ <h3>IN THE INBOX</h3><ul class="news">${[...M.bids.map(b=>{const p=G.roster.find(x=>x.id===b.pid);return p?`<li class="gold">${esc(anyTeam(b.team).name)} ${b.give?`offer ${esc(b.give.name)} (${b.give.ovr}) for`:`bid ${mgM(b.fee)} for`} ${esc(p.name)}. <button class="btn sm" onclick="MGV.mk='offers';coachHub('market')">VIEW</button></li>`:''}),
+  ...G.roster.filter(p=>p.req).map(p=>`<li class="bad">${esc(p.name)} wants to leave. <button class="btn sm" onclick="mgPlayerScreen('${p.id}')">TALK</button></li>`),
+  ...G.roster.filter(p=>p.yrs<=1&&!p.loan&&p.ovr>=mgPrestige()-3).slice(0,4).map(p=>`<li>${esc(p.name)}'s contract ends this season. <button class="btn sm" onclick="mgPlayerScreen('${p.id}')">OPEN</button></li>`)].join('')||'<li class="dim">Nothing urgent.</li>'}</ul>
+ <h3>STARTING LINEUP</h3><p class="dim">${st.map(p=>`${p.pos} ${esc(p.name)} ${p.ovr}${p.fit<75?' (tired)':''}`).join(' \u00b7 ')}</p>
+ <h3>NEWS</h3><ul class="news">${(G.news||[]).slice(0,8).map(n=>`<li class="${n.c||''}">${esc(n.t)}</li>`).join('')||'<li class="dim">Quiet so far.</li>'}</ul>`}
+function mgTabSquad(){const M=G.mg,C=CQ[G.sport];const st=new Set(lineup().map(p=>p.id));const order=Object.keys(C.plan);const pos=['ALL',...order];
+ let L=G.roster.slice();if(MGV.pos!=='ALL')L=L.filter(p=>p.pos===MGV.pos);const s=MGV.sq;
+ L.sort(s==='ovr'?(a,b)=>b.ovr-a.ovr:s==='age'?(a,b)=>a.age-b.age:s==='wage'?(a,b)=>b.wage-a.wage:s==='fit'?(a,b)=>a.fit-b.fit:s==='mor'?(a,b)=>a.mor-b.mor:(a,b)=>order.indexOf(a.pos)-order.indexOf(b.pos)||(st.has(b.id)-st.has(a.id))||b.ovr-a.ovr);
+ return`<p>Team rating <b>${Math.round(coachStr())}</b> \u00b7 payroll ${mgM(mgBill())}/yr of ${mgM(mgCapOf())} \u00b7 chemistry ${Math.round(M.chem)}. Tap a player to manage him.</p>
+ <div class="tabs">${pos.map(p=>`<button class="btn sm ${MGV.pos===p?'on':''}" onclick="MGV.pos='${p}';coachHub('squad')">${p}</button>`).join('')}</div>
+ ${mgSub(s,[['all','BY POSITION'],['ovr','OVERALL'],['age','AGE'],['wage','WAGE'],['fit','FITNESS'],['mor','MORALE']],'sq','squad')}
+ <div class="tw"><table><tr><th>POS</th><th>NAME</th><th>AGE</th><th>OVR</th><th>POT</th><th>FIT</th><th>MOR</th><th>FORM</th><th>GP</th><th>WAGE</th><th>YRS</th><th></th></tr>${L.map(p=>`<tr class="${st.has(p.id)?'me':''}"><td>${p.pos}</td><td>${esc(p.name)}${M.capt===p.id?' (C)':''}${p.inj?' \ud83e\ude79'+p.inj:''}${p.loan?' \u2708':''}${p.req?' \u26a0':p.listed?' $':''}${M.xi.includes(p.id)?' \ud83d\udd12':''}</td><td>${p.age}</td><td>${p.ovr}${p.ovr>p.ovr0?`<small class="good">+${p.ovr-p.ovr0}</small>`:''}</td><td>${mgPotRange(p,1)}</td><td class="${p.fit<72?'bad':''}">${Math.round(p.fit)}</td><td class="${p.mor<40?'bad':p.mor>75?'good':''}">${Math.round(p.mor)}</td><td>${sgn(mgRd(p.form))}</td><td>${p.gp}</td><td>${mgM(p.wage)}</td><td class="${p.yrs<=1?'gold':''}">${p.yrs}</td><td><button class="btn sm" onclick="mgPlayerScreen('${p.id}')">OPEN</button></td></tr>`).join('')}</table></div>
+ <p class="dim">Highlighted rows start the next game. \ud83e\ude79 injured \u00b7 \u2708 on loan \u00b7 \u26a0 transfer request \u00b7 $ listed \u00b7 \ud83d\udd12 locked into the lineup.</p>`}
+function mgTabTactics(){const M=G.mg,sp=SP();const set=(k,v)=>`G.mg.tx.${k}=${v};coachHub('tactics')`;const st=lineup();
+ return`<h3>STYLE</h3><p class="dim">Each style beats one and loses to another. Check the scouting report before each game.</p><div class="pickgrid two">${sp.tactics.map((t,i)=>`<button class="pick ${G.tactic===i?'on':''}" onclick="G.tactic=${i};coachHub('tactics')">${t.n.toUpperCase()}<small>${t.d} Beats ${sp.tactics[(i+1)%3].n}. Weak against ${sp.tactics[(i+2)%3].n}.</small></button>`).join('')}</div>
+ <h3>MENTALITY</h3><p class="dim">Attacking makes games more open: good when you are the stronger team. Defensive keeps games tight: good for underdogs.</p><div class="tabs">${MG_MENT.map((n,i)=>`<button class="btn sm ${M.tx.ment===i?'on':''}" onclick="${set('ment',i)}">${n.toUpperCase()}</button>`).join('')}</div>
+ ${G.sport==='soccer'?`<h3>FORMATION</h3><div class="tabs">${MG_FORMS.map((f,i)=>`<button class="btn sm ${M.tx.form===i?'on':''}" onclick="${set('form',i)}">${f[0]}</button>`).join('')}</div><p class="dim">Your formation decides how many defenders, midfielders and forwards start.</p>`:''}
+ <h3>ROTATION</h3><div class="pickgrid two">${MG_ROT.map((r,i)=>`<button class="pick ${M.tx.rot===i?'on':''}" onclick="${set('rot',i)}">${r[0].toUpperCase()}<small>${r[1]}</small></button>`).join('')}</div>
+ <h3>NEXT LINEUP</h3><div class="tw"><table><tr><th>POS</th><th>NAME</th><th>OVR</th><th>MATCH RATING</th><th>FIT</th><th></th></tr>${st.map(p=>p.ghost?`<tr><td>${p.pos}</td><td class="bad">Nobody fit to play</td><td></td><td></td><td></td><td></td></tr>`:`<tr><td>${p.pos}</td><td>${esc(p.name)}${M.xi.includes(p.id)?' \ud83d\udd12':''}</td><td>${p.ovr}</td><td>${mgRd(mgEff(p))}</td><td class="${p.fit<72?'bad':''}">${Math.round(p.fit)}</td><td><button class="btn sm" onclick="mgPlayerScreen('${p.id}')">OPEN</button></td></tr>`).join('')}</table></div>
+ <p class="dim">Lock players into the lineup from their player page. ${M.xi.length?`<button class="btn sm" onclick="G.mg.xi=[];coachHub('tactics')">CLEAR LOCKS</button>`:''}</p>`}
+function mgTabTraining(){const M=G.mg;const young=G.roster.filter(p=>p.age<=23).sort((a,b)=>b.pot-a.pot);
+ return`<p>Training ground level <b>${M.fac.train}</b>/5 \u00b7 development speed <b>x${mgRd(mgDevMul(),2)}</b>. Players grow most from 17 to 24, and when they play.</p>
+ <h3>TEAM FOCUS</h3><div class="pickgrid two">${Object.entries(MG_FOCUS).map(([k,[n,d]])=>`<button class="pick ${M.train.focus===k?'on':''}" onclick="G.mg.train.focus='${k}';coachHub('training')">${n.toUpperCase()}<small>${d}</small></button>`).join('')}</div>
+ <h3>INTENSITY</h3><div class="pickgrid two">${MG_INT.map((x,i)=>`<button class="pick ${M.train.int===i?'on':''}" onclick="G.mg.train.int=${i};coachHub('training')">${x[0].toUpperCase()}<small>${x[1]}</small></button>`).join('')}</div>
+ <h3>EXTRA INDIVIDUAL TRAINING (${M.train.ind.length}/3)</h3><p class="dim">Chosen players develop 40% faster. Pick them from their player page.</p><ul class="news">${M.train.ind.map(id=>G.roster.find(p=>p.id===id)).filter(Boolean).map(p=>`<li>${esc(p.name)} (${p.pos}, ${p.ovr}, potential ${mgPotRange(p,1)}) <button class="btn sm" onclick="mgInd('${p.id}')">REMOVE</button></li>`).join('')||'<li class="dim">Nobody yet.</li>'}</ul>
+ <h3>YOUNG PLAYERS</h3><div class="tw"><table><tr><th>POS</th><th>NAME</th><th>AGE</th><th>OVR</th><th>POT</th><th>THIS SEASON</th><th>GP</th><th></th></tr>${young.map(p=>`<tr><td>${p.pos}</td><td>${esc(p.name)}${p.loan?' \u2708':''}</td><td>${p.age}</td><td>${p.ovr}</td><td>${mgPotRange(p,1)}</td><td>${sgn(p.ovr-p.ovr0)}</td><td>${p.gp}</td><td><button class="btn sm" onclick="mgPlayerScreen('${p.id}')">OPEN</button></td></tr>`).join('')||'<tr><td colspan="8" class="dim">No young players.</td></tr>'}</table></div>`}
+function mgMarketRow(p,btn){return`<tr class="${p.refused?'dim':''}"><td>${p.pos}</td><td>${esc(p.name)}</td><td>${p.age}</td><td>${p.ovr}</td><td>${mgPotRange(p)}</td><td>${p.fa?'free':MGUS()?mgM(valueOf(p)):mgM(p.price)}</td><td>${mgM(p.ask||p.wage)}</td><td>${p.refused?'<span class="bad">Said no</span>':mgWillTxt(p)}</td><td>${btn}</td></tr>`}
+function mgTabMarket(){const M=G.mg,w=mgWindow();const us=MGUS();const v=MGV.mk;
+ const head=`<p>${w?`<span class="gold">${mgWinName(w)} is open.</span>`:`<span class="dim">The window is closed. ${G.sport==='soccer'?'It opens in the summer and in January.':'Trades reopen next season.'} Free agents can sign any time.</span>`}</p>
+ <div class="kpis">${us?kpi('CAP SPACE',mgM(mgRoom()))+kpi('CLUB FUNDS',mgM(G.budget)):kpi('TRANSFER BUDGET',mgM(G.budget))+kpi('WAGE ROOM',mgM(mgRoom())+'/yr')}${kpi('SQUAD',G.roster.filter(p=>!p.loan).length+'/'+MG_MAXSQ[G.sport])}${kpi('CLUB STANDING',mgPrestige())}</div>
+ ${mgSub(v,[['buy',us?'TRADE TARGETS':'TRANSFER TARGETS'],['fa','FREE AGENTS'],['scout','SCOUTING'],['offers',`OFFERS (${M.bids.length})`],['hist','HISTORY']],'mk','market')}`;
+ const th=`<tr><th>POS</th><th>NAME</th><th>AGE</th><th>OVR</th><th>POT</th><th>${us?'VALUE':'FEE'}</th><th>WAGE</th><th>ATTITUDE</th><th></th></tr>`;
+ if(v==='buy'){const pos=['ALL',...Object.keys(CQ[G.sport].plan)];let L=G.market.slice();if(MGV.pos!=='ALL')L=L.filter(p=>p.pos===MGV.pos);if(MGV.afford)L=L.filter(p=>!mgCanSign(p,us?0:p.price,p.ask));
+  return head+`<div class="tabs">${pos.map(p=>`<button class="btn sm ${MGV.pos===p?'on':''}" onclick="MGV.pos='${p}';coachHub('market')">${p}</button>`).join('')}<button class="btn sm ${MGV.afford?'on':''}" onclick="MGV.afford=${MGV.afford?0:1};coachHub('market')">ONLY WHAT I CAN DO</button></div>
+  <div class="tw"><table>${th}${L.map(p=>mgMarketRow(p,`<button class="btn sm" onclick="mgSignScreen('${p.id}')">${us?'TRADE':'BID'}</button>`)).join('')||'<tr><td colspan="9" class="dim">Nobody matches.</td></tr>'}</table></div><p class="dim">Better players only join clubs with the standing to match. Win, grow the club and your reputation, and bigger names will listen.</p>`}
+ if(v==='fa')return head+`<p class="dim">Free agents cost no fee, only wages.</p><div class="tw"><table>${th}${M.fa.map(p=>mgMarketRow(p,`<button class="btn sm" onclick="mgSignScreen('${p.id}')">SIGN</button>`)).join('')||'<tr><td colspan="9" class="dim">Nobody left.</td></tr>'}</table></div>`;
+ if(v==='scout'){const cost=mgRd(us?.4:Math.max(.1,mgWealthTB()*.03),1);return head+`<p>Chief scout level <b>${M.staff.scout}</b>. Scouted players show their exact potential. ${3-(G.S.mgScouts||0)} trip${3-(G.S.mgScouts||0)===1?'':'s'} left this season.</p>
+  <div class="choices"><button class="btn" onclick="mgScout('pro')">FIND READY-MADE PLAYERS \u00b7 ${mgM(cost)}</button><button class="btn" onclick="mgScout('yth')">FIND YOUNG TALENT \u00b7 ${mgM(cost*.7)}</button></div>
+  <div class="tw"><table>${th}${(M.scouted||[]).map(p=>mgMarketRow(p,`<button class="btn sm" onclick="mgSignScreen('${p.id}')">${us?'TRADE':'BID'}</button>`)).join('')||'<tr><td colspan="9" class="dim">No reports yet.</td></tr>'}</table></div>`}
+ if(v==='offers')return head+(M.bids.length?`<div class="tw"><table><tr><th>PLAYER</th><th>OVR</th><th>FROM</th><th>OFFER</th><th></th></tr>${M.bids.map(b=>{const p=G.roster.find(x=>x.id===b.pid);if(!p)return'';return`<tr><td>${esc(p.name)}${p.req?' \u26a0':''}</td><td>${p.ovr}</td><td>${esc(anyTeam(b.team).name)}</td><td>${b.give?`${esc(b.give.name)} (${b.give.pos}, ${b.give.ovr}, age ${b.give.age}, ${mgM(b.give.wage)}/yr)`:mgM(b.fee)+(b.countered?' (raised)':'')}</td><td><button class="btn sm" onclick="mgAcceptBid('${b.id}')">ACCEPT</button>${!us&&!b.countered?`<button class="btn sm" onclick="mgRejectBid('${b.id}',1)">ASK FOR MORE</button>`:''}<button class="btn sm" onclick="mgRejectBid('${b.id}')">REJECT</button></td></tr>`}).join('')}</table></div><p class="dim">${us?'':'85% of every fee goes into your transfer budget.'} Turning down a bigger club can upset the player.</p>`:'<p class="dim">No offers right now. Transfer-list a player to attract bids while the window is open.</p>');
+ return head+`<ul class="news">${M.log.slice(0,30).map(l=>`<li><span class="dim">${esc(l.y)}</span> ${esc(l.t)}</li>`).join('')||'<li class="dim">No moves yet.</li>'}</ul>`}
+function mgTabFinance(){const M=G.mg,us=MGUS();const f=mgFinCur();const sc=mgStaffCost();
+ const rows=M.fin.hist.map(h=>`<tr><td>${h.y}</td><td>${mgM(h.tv+h.gate+h.spons+h.prize)}</td><td>${mgM(h.sales)}</td><td>${mgM(h.wages+h.staff)}</td><td>${mgM(h.fees+h.fac)}</td><td class="${h.net>=0?'good':'bad'}">${mgM(h.net)}</td></tr>`).join('');
+ return`<div class="kpis">${us?kpi('SALARY CAP',mgM(M.cap))+kpi('PAYROLL',mgM(mgBill()))+kpi('CAP SPACE',mgM(mgRoom()))+kpi('CLUB FUNDS',mgM(G.budget)):kpi('TRANSFER BUDGET',mgM(G.budget))+kpi('WAGE BUDGET',mgM(M.wb)+'/yr')+kpi('WAGE BILL',mgM(mgBill())+'/yr')+kpi('STAFF WAGES',mgM(sc)+'/yr')+kpi('WAGE ROOM',mgM(mgRoom())+'/yr')}</div>
+ <p class="dim">${us?'Every team has the same salary cap. Club funds pay for staff, facilities and scouting.':'Next season\'s budgets depend on your club\'s standing, your stadium, board confidence and how much you leave unspent (half carries over).'}</p>
+ <h3>THIS SEASON SO FAR</h3><p>Player sales ${mgM(f.sales)} \u00b7 fees paid ${mgM(f.fees)} \u00b7 facilities and scouting ${mgM(f.fac)}</p>
+ <h3>THE BOARD</h3><div class="choices">${M.askY===G.year?'<span class="dim">You already asked the board this season.</span>':`<button class="btn" onclick="mgAskBoard()">ASK FOR MORE MONEY</button>`}
+ ${us?'':`<button class="btn" onclick="mgShift(1)">MOVE ${mgM(mgShiftAmt())} FROM TRANSFERS TO WAGES</button><button class="btn" onclick="mgShift(-1)">MOVE ${mgM(mgShiftAmt())}/YR OF WAGES TO TRANSFERS</button>`}</div>
+ <h3>SEASON BY SEASON</h3><div class="tw"><table><tr><th>SEASON</th><th>INCOME</th><th>SALES</th><th>WAGES</th><th>FEES & COSTS</th><th>NET</th></tr>${rows||'<tr><td colspan="6" class="dim">The first season is still going.</td></tr>'}</table></div>`}
+function mgShiftAmt(){return mgRd(Math.max(.05,G.mg.wb*.05),2)}
+function mgShift(dir){const M=G.mg,a=mgShiftAmt();if(dir>0){if(G.budget<a){mgMsg('Not enough transfer budget.');return coachHub('finance')}G.budget=mgRd(G.budget-a,1);M.wb=mgRd(M.wb+a,2);mgMsg(`Wage budget is now ${mgM(M.wb)}/yr.`)}
+ else{if(mgRoom()<a){mgMsg('Not enough unused wage budget to move.');return coachHub('finance')}M.wb=mgRd(M.wb-a,2);G.budget=mgRd(G.budget+a,1);mgMsg(`Transfer budget is now ${mgM(G.budget)}.`)}coachHub('finance')}
+function mgAskBoard(){const M=G.mg;if(M.askY===G.year)return;M.askY=G.year;const p=clamp((G.board-40)/70,.05,.75);if(chance(p)){const v=mgRd(mgWealthTB()*(MGUS()?.1:.15),1);G.budget=mgRd(G.budget+v,1);mgMsg(`The board agree. ${mgM(v)} added.`)}else{G.board=clamp(G.board-4,0,100);mgMsg('The board say no, and they did not like being asked. Board -4.')}coachHub('finance')}
+function mgFacCost(k){const M=G.mg;const l=M.fac[k];return mgRd((MGUS()?2.5:Math.max(.3,mgWealthTB()*.25))*l,1)}
+function mgUpFac(k){const M=G.mg;if(M.fac[k]>=5)return;const c=mgFacCost(k);if(G.budget<c){mgMsg(`That costs ${mgM(c)}.`);return coachHub('club')}G.budget=mgRd(G.budget-c,1);mgFinAdd('fac',c);M.fac[k]++;mgMsg(`${MG_FAC[k][0]} upgraded to level ${M.fac[k]}.`);coachHub('club')}
+function mgStaffName(k){const M=G.mg;M.sn=M.sn||{};const key=k+M.staff[k];return M.sn[key]||(M.sn[key]=rname())}
+function mgHire(k,dir){const M=G.mg;const nl=M.staff[k]+dir;if(nl<1||nl>3)return;const old=M.staff[k];M.staff[k]=nl;if(!MGUS()&&dir>0&&mgRoom()<0){M.staff[k]=old;mgMsg('Not enough wage budget for a better staff member.');return coachHub('club')}
+ if(MGUS()&&dir>0){const c=.35*(nl-1)*nl;if(G.budget<c){M.staff[k]=old;mgMsg(`Hiring costs ${mgM(c)} of club funds a season.`);return coachHub('club')}}mgMsg(dir>0?`New ${MG_STAFF[k][0].toLowerCase()} ${mgStaffName(k)} hired (level ${nl}).`:`${MG_STAFF[k][0]} replaced with a cheaper option.`);coachHub('club')}
+function mgPromote(i){const M=G.mg;const y=M.youth[i];if(!y)return;if(mgSquadFull()){mgMsg('Your squad is full.');return coachHub('club')}M.youth.splice(i,1);y.ovr0=y.ovr;G.roster.push(y);news(`${y.name} is promoted to the first team.`,'good');mgMsg(`${y.name} joins the first team.`);coachHub('club')}
+function mgTabClub(){const M=G.mg,us=MGUS();const t=TM(G.teamId);const rival=Object.values(G.world.teams).filter(x=>x.id!==t.id&&(us?x.conf===t.conf:x.div===t.div)).sort((a,b)=>Math.abs(a.str-t.str)-Math.abs(b.str-t.str))[0];const rh=rival&&M.h2h[rival.id];
+ return`<p>Club standing <b>${Math.round(M.rep)}</b> (team rating ${Math.round(t.str)}). Standing grows with results and trophies, and decides who wants to join.</p>
+ <h3>FACILITIES</h3><div class="tw"><table><tr><th>FACILITY</th><th>LEVEL</th><th>EFFECT</th><th></th></tr>${Object.entries(MG_FAC).map(([k,[n,d]])=>`<tr><td>${n}</td><td>${'\u25a0'.repeat(M.fac[k])}${'\u25a1'.repeat(5-M.fac[k])}</td><td>${d}</td><td>${M.fac[k]<5?`<button class="btn sm" onclick="mgUpFac('${k}')">UPGRADE \u00b7 ${mgM(mgFacCost(k))}</button>`:'<span class="good">MAX</span>'}</td></tr>`).join('')}</table></div>
+ <h3>STAFF</h3><div class="tw"><table><tr><th>ROLE</th><th>NAME</th><th>LEVEL</th><th>WHAT THEY DO</th><th></th></tr>${Object.entries(MG_STAFF).map(([k,[n,d]])=>`<tr><td>${n}</td><td>${esc(mgStaffName(k))}</td><td>${M.staff[k]}/3</td><td>${d}</td><td>${M.staff[k]<3?`<button class="btn sm" onclick="mgHire('${k}',1)">HIRE BETTER</button>`:''}${M.staff[k]>1?`<button class="btn sm" onclick="mgHire('${k}',-1)">CHEAPER</button>`:''}</td></tr>`).join('')}</table></div>
+ <p class="dim">${us?'Better staff cost club funds each season.':'Better staff are paid from your wage budget.'} Staff wages now ${mgM(mgStaffCost())}/yr.</p>
+ ${us?`<h3>DRAFT PICKS</h3><p>${M.picks.map(x=>`${x.y} round ${x.r}`).join(' \u00b7 ')||'<span class="dim">None.</span>'}</p>`:
+ `<h3>YOUTH ACADEMY</h3><div class="tw"><table><tr><th>POS</th><th>NAME</th><th>AGE</th><th>OVR</th><th>POT</th><th></th></tr>${M.youth.map((y,i)=>`<tr><td>${y.pos}</td><td>${esc(y.name)}</td><td>${y.age}</td><td>${y.ovr}</td><td>${mgPotRange(y,1)}</td><td><button class="btn sm" onclick="mgPromote(${i})">PROMOTE</button><button class="btn sm" onclick="G.mg.youth.splice(${i},1);coachHub('club')">RELEASE</button></td></tr>`).join('')||'<tr><td colspan="6" class="dim">New graduates arrive every summer.</td></tr>'}</table></div>`}
+ ${rival?`<h3>RIVALRY</h3><p>Your closest rival: <b>${esc(rival.name)}</b>${rh?` \u00b7 your record ${rh.w}-${rh.d?rh.d+'-':''}${rh.l}`:''}.</p>`:''}`}
+function mgTabFix(){const S=G.S;const rows=[];let lgN=0;
+ S.cal.forEach((e,i)=>{let comp='',opp='',ha='';if(e.k==='lg'){lgN++;const pr=S.lgs[e.lg].rounds[e.r].find(p=>p.includes(G.teamId));if(!pr)return;comp=G.sport==='soccer'?`MW ${lgN}`:`${G.sport==='football'?'Week':'Game'} ${e.r+1}`;const h=pr[0]===G.teamId;opp=anyTeam(h?pr[1]:pr[0]).name;ha=h?'H':'A'}
+  else if((e.k==='cup'||e.k==='euro')&&(e.res||(i>=S.ci&&(e.k==='cup'?S.cup:S.euro)&&(e.k==='cup'?S.cup:S.euro).alive.includes(G.teamId)))){comp=e.k==='cup'?'FA Cup':'Champions League';if(e.pair){const h=e.pair[0]===G.teamId;opp=anyTeam(h?e.pair[1]:e.pair[0]).name;ha=h?'H':'A'}else opp='Draw to come'}
+  else if(e.k==='po'&&S.po){comp='Playoffs';opp=S.po.inPO?'Postseason':'Missed the playoffs'}else return;
+  rows.push({i,comp,opp,ha,res:e.res||'',next:i===S.ci})});
+ const played=rows.filter(r=>r.res);const H={W:0,D:0,L:0},A={W:0,D:0,L:0};played.forEach(r=>{const k=r.res[0];if(r.ha==='H')H[k]=(H[k]||0)+1;else if(r.ha==='A')A[k]=(A[k]||0)+1});
+ const up=rows.filter(r=>!r.res&&r.i>=S.ci);
+ return`<div class="kpis">${kpi('HOME',`${H.W}-${G.sport==='soccer'?H.D+'-':''}${H.L}`)}${kpi('AWAY',`${A.W}-${G.sport==='soccer'?A.D+'-':''}${A.L}`)}${kpi('PLAYED',played.length)}${kpi('TO PLAY',up.length)}</div>
+ <h3>UPCOMING</h3><div class="tw"><table><tr><th>WHEN</th><th>OPPONENT</th><th>H/A</th></tr>${up.slice(0,10).map(r=>`<tr class="${r.next?'me':''}"><td>${esc(r.comp)}</td><td>${esc(r.opp)}</td><td>${r.ha}</td></tr>`).join('')||'<tr><td colspan="3" class="dim">End of season.</td></tr>'}</table></div>
+ <h3>RESULTS</h3><div class="tw"><table><tr><th>WHEN</th><th>OPPONENT</th><th>H/A</th><th>RESULT</th></tr>${played.slice().reverse().map(r=>`<tr><td>${esc(r.comp)}</td><td>${esc(r.opp)}</td><td>${r.ha}</td><td class="${r.res[0]==='W'?'good':r.res[0]==='L'?'bad':''}">${esc(r.res)}</td></tr>`).join('')||'<tr><td colspan="4" class="dim">No games yet.</td></tr>'}</table></div>`}
+function mgTabCareer(){const C=mgCareer();const g=C.w+C.d+C.l;
+ return`<div class="kpis">${kpi('GAMES',g)}${kpi('W-D-L',`${C.w}-${C.d}-${C.l}`)}${kpi('WIN %',g?Math.round(C.w/g*100)+'%':'\u2013')}${kpi('REPUTATION',Math.round(C.mrep))}${kpi('BEST RUN',C.best+' wins')}${kpi('TROPHIES',G.trophies.length)}</div>
+ <p>${G.sport==='soccer'||G.sport==='hockey'?`Goals for ${C.gf}, against ${C.ga}. `:`Points for ${C.gf}, against ${C.ga}. `}${C.big?`Biggest win: ${esc(C.big.t)}.`:''}</p>
+ <h3>TROPHIES</h3><div>${cabinet(G.trophies,'\ud83c\udfc6')}${cabinet(G.awards,'\u2b50')||'<p class="dim">None yet.</p>'}</div>
+ <h3>SEASON BY SEASON</h3><div class="tw"><table><tr><th>SEASON</th><th>TEAM</th><th>RESULT</th><th></th></tr>${G.hist.slice().reverse().map(h=>`<tr><td>${esc(h.y)}</td><td>${esc(h.team||'')}</td><td>${esc(h.res||'')}</td><td>${(h.T||[]).length?'\ud83c\udfc6'.repeat(h.T.length):''}</td></tr>`).join('')||'<tr><td colspan="4" class="dim">First season in progress.</td></tr>'}</table></div>
+ <h3>TIMELINE</h3><ol class="timeline">${G.timeline.slice().reverse().map(m=>`<li><span class="dim">${m.y}</span> ${esc(m.t)}</li>`).join('')}</ol>`}
+
+// ---------- tables: every competition (soccer careers, player or manager) ----------
+function mgFullTable(l,li){const st=sorted(l.table,l.ids);const n=st.length;const fx=typeof FX_BASE!=='undefined'?FX_BASE:4;const eng=li<fx;
+ return`<div class="tw"><table><tr><th>#</th><th>TEAM</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GF</th><th>GA</th><th>GD</th><th>PTS</th><th>FORM</th></tr>${st.map((id,i)=>{const r=l.table[id];const zone=eng?(li>0&&i<3?'up':li<3&&i>=n-(li===2?4:3)?'down':li===0&&i<4?'eu':''):'';
+ return`<tr class="${id===G.teamId?'me':''} ${zone}"><td>${i+1}</td><td>${esc(TM(id).name)}</td><td>${r.p}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td>${r.gf}</td><td>${r.ga}</td><td>${sgn(r.gf-r.ga)}</td><td><b>${r.pts}</b></td><td>${esc(r.form||'')}</td></tr>`}).join('')}</table></div>`}
+function mgCupHTML(cup,rounds){if(!cup)return'<p class="dim">Not in this competition this season.</p>';const log=cup.log||[];const by={};log.forEach(x=>{(by[x.n]=by[x.n]||[]).push(x)});const ns=Object.keys(by).map(Number).sort((a,b)=>b-a);
+ const alive=cup.alive.length;const me=cup.alive.includes(G.teamId);
+ return`<p>${alive>1?`${alive} teams left. ${me?'<span class="good">You are still in.</span>':G.teamId&&log.some(x=>x.a===G.teamId||x.b===G.teamId)?'<span class="bad">You are out.</span>':''}`:`<b class="gold">Winners: ${esc(anyTeam(cup.alive[0]).name)}</b>`}</p>
+ ${ns.map(n=>`<h3>${rounds(n).toUpperCase()}</h3><div class="tw"><table>${by[n].map(x=>`<tr class="${x.a===G.teamId||x.b===G.teamId?'me':''}"><td class="${x.w===x.a?'good':''}">${esc(anyTeam(x.a).name)}</td><td>${x.s[0]}\u2013${x.s[1]}${x.pen?' (pens)':''}</td><td class="${x.w===x.b?'good':''}">${esc(anyTeam(x.b).name)}</td></tr>`).join('')}</table></div>`).join('')||'<p class="dim">No ties played yet.</p>'}`}
+const _tableTabMG=tableTab;
+tableTab=function(){const S=G.S;if(!S||G.sport!=='soccer'||modeOf()!=='h2h')return _tableTabMG();try{const ul=Math.max(0,userLg(S));let v=MGV.tbl;if(v===''||v==null)v='L'+ul;
+ const opts=[...S.lgs.map((l,i)=>[`L${i}`,l.name+(i===ul?' (yours)':'')]),['cup',S.cup?S.cup.name:'FA Cup'],...(S.euro?[['euro',S.euro.name]]:[])];
+ const back=G.type==='coach'?"coachHub('table')":"playerHub('table')";
+ const sel=`<div class="row"><label class="dim">COMPETITION </label><select onchange="MGV.tbl=this.value;${back}">${opts.map(([k,n])=>`<option value="${k}" ${k===v?'selected':''}>${esc(n)}</option>`).join('')}</select></div>`;
+ let body;if(v==='cup')body=mgCupHTML(S.cup,CUP_ROUNDS);else if(v==='euro')body=mgCupHTML(S.euro,EURO_ROUNDS);else{const li=+v.slice(1);const l=S.lgs[li]||S.lgs[ul];body=`<h3>${esc(l.name.toUpperCase())}</h3>${mgFullTable(l,S.lgs.indexOf(l))}`}
+ return sel+body}catch(e){return _tableTabMG()}};
+// US sports: add a whole-league view and power rankings under the normal standings
+const _tableTabMG2=tableTab;
+tableTab=function(){const base=_tableTabMG2();const S=G.S;if(!S||!['basketball','football','hockey'].includes(G.sport)||modeOf()!=='h2h')return base;try{const l=S.lgs[0];const st=sorted(l.table,l.ids);
+ const pr=Object.values(G.world.teams).slice().sort((a,b)=>b.str-a.str);
+ return base+`<details class="lgrev"><summary class="btn">WHOLE LEAGUE \u25be</summary><div class="tw"><table><tr><th>#</th><th>TEAM</th><th>W</th><th>L</th><th>PCT</th><th>PF</th><th>PA</th><th>DIFF</th><th>STRK</th></tr>${st.map((id,i)=>{const r=l.table[id];return`<tr class="${id===G.teamId?'me':''}"><td>${i+1}</td><td>${esc(TM(id).name)}</td><td>${r.w}</td><td>${r.l}</td><td>${r.p?(r.w/r.p).toFixed(3).replace(/^0/,''):'.000'}</td><td>${r.gf}</td><td>${r.ga}</td><td>${sgn(r.gf-r.ga)}</td><td>${esc((r.form||'').slice(-3))}</td></tr>`}).join('')}</table></div></details>
+ <details class="lgrev"><summary class="btn">POWER RANKINGS \u25be</summary><div class="tw"><table><tr><th>#</th><th>TEAM</th><th>RATING</th></tr>${pr.map((t,i)=>`<tr class="${t.id===G.teamId?'me':''}"><td>${i+1}</td><td>${esc(t.name)}</td><td>${Math.round(t.str)}</td></tr>`).join('')}</table></div></details>`}catch(e){return base}};
+
+// player careers: keep your own cup ties in the cup log too
+const _afterMatchMG=afterMatch;
+afterMatch=function(d,R,mode){try{if(G&&G.type==='player'&&d&&d.e&&(d.e.k==='cup'||d.e.k==='euro')&&R&&d.home){const cup=d.e.k==='cup'?G.S.cup:G.S.euro;if(cup){const opp=d.home===G.teamId?d.away:d.home;(cup.log=cup.log||[]).push({r:cup.r,n:cup.alive.length,a:d.home,b:d.away,s:[R.score[0],R.score[1]],w:R.won?G.teamId:opp,pen:R.pens?1:0,u:1})}}}catch(e){}return _afterMatchMG(d,R,mode)};
+
+// a few coach sideline moments use timing bars that read player attributes; coaches have none
+const _attrAvgMG=attrAvg;attrAvg=function(keys){if(!G||!G.attrs)return G&&G.type==='coach'?coachStr():70;return _attrAvgMG(keys)};
 
 // ================= HD: REALISTIC SOCCER SHOT (3D ball physics, behind-the-ball camera) =================
 // Units are metres and seconds. x = left/right, y = height, z = towards goal (goal line at z = D).
