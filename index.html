@@ -12788,7 +12788,7 @@ function ccSummerGo(){const c=G.cc;c.summerDone=0;if(c.fired){mile(`Fired by ${c
 // ---------- hub ----------
 function ccHub(tab){if(tab)CCV.tab=tab;const c=G.cc;if(!G.teamId)return ccJobs('start');if(!G.mprof)return ccPhilSetup();if(!ct().arch)return ccArch();if(G.ctPress&&ctPressScreen())return;
  if(c.phase==='off')return ccOffStep();if(c.phase==='jobs')return ccJobs(c.jobKind||'start');save();const t=ccT();const d=ccNext();
- const tabs=[['home','OVERVIEW'],['roster','ROSTER'],['plan','GAME PLAN'],['recruit','RECRUITING'],['program','PROGRAM'],['stand','STANDINGS'],['poll','TOP 25'],['sched','SCHEDULE'],['coach','COACH'],['career','CAREER']];
+ const tabs=[['home','OVERVIEW'],['roster','ROSTER'],['plan','GAME PLAN'],['recruit','RECRUITING'],['program','PROGRAM'],['stand','STANDINGS'],['poll','RANKINGS'],['sched','SCHEDULE'],['coach','COACH'],['career','CAREER']];
  let body='';try{body=({home:ccTabHome,roster:ccTabRoster,plan:ccTabPlan,recruit:ccTabRecruit,program:ccTabProgram,stand:ccTabStand,poll:ccTabPoll,sched:ccTabSched,coach:ccTabCoach,career:ccTabCareer}[CCV.tab]||ccTabHome)()}catch(e){body=`<p class="bad">Something went wrong on this tab.</p>`}
  render(`<div class="topbar"><button class="btn sm" onclick="home()">\u25c0 MENU</button><h2>${esc(ccNameR(G.teamId))} \u00b7 ${seasonLabel()}</h2></div>${scene(G.sport,t.color)}${ccNextCard(d)}
  <nav class="tabs">${tabs.map(([k,n])=>`<button class="btn sm ${CCV.tab===k?'on':''}" onclick="coachHub('${k}')">${n}</button>`).join('')}</nav><section class="panel">${ccFlash()}${body}</section>`)}
@@ -13082,6 +13082,551 @@ function vRound2(root){try{
   if(L.length>2&&kp){const d=document.createElement('div');d.id='vrev';d.innerHTML=`<h3>MATCH RATINGS THIS SEASON</h3>${vChart([{n:'Rating',c:'#34d1c1',d:L.map((u,i)=>({l:i+1,v:+u.rating}))}],{label:'Rating in each match'})}${L[0].res&&/^[WDL]$/.test(L[0].res)?vWDL(L.filter(u=>u.res==='W').length,L.filter(u=>u.res==='D').length,L.filter(u=>u.res==='L').length):''}`;kp.insertAdjacentElement('afterend',d)}}
 }catch(e){}}
 const _vEnhR2=vEnhance;vEnhance=function(root,nc){_vEnhR2(root,nc);vRound2(root||document.getElementById('app'))};
+
+// ================= COLLEGE RANKINGS: weekly polls with movement, conference rankings, your program's climb,
+// and a national poll + position ranking for college PLAYER careers =================
+(function(){const st=document.createElement('style');st.textContent=`
+.rkmv{display:inline-block;min-width:34px;font:800 12px var(--px,monospace);text-align:center}.rkmv.up{color:var(--green,#6fe08a)}.rkmv.dn{color:var(--red,#ff5d6c)}.rkmv.nw{color:var(--gold,#ffc94a)}.rkmv.eq{color:var(--dim,#9aa6c8)}
+.rkdot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px;border:1px solid #fff3}
+.rkbar{height:8px;border-radius:4px;background:#24304f;min-width:70px;overflow:hidden}.rkbar i{display:block;height:100%;background:linear-gradient(90deg,#4f8cff,#6fe08a)}
+.rkbig{font:800 34px var(--px,monospace);color:var(--gold,#ffc94a);line-height:1}.rkcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:8px 0 12px}
+.rkcard{background:#18213b;border:1px solid var(--line,#2a3658);border-radius:10px;padding:10px;text-align:center}.rkcard small{display:block;color:var(--dim,#9aa6c8);font:700 11px var(--px,monospace);letter-spacing:.05em;margin-bottom:4px}
+.rkvotes{color:var(--dim,#9aa6c8);font-size:13px;margin:6px 0 12px}
+details.rkdet>summary{cursor:pointer;font:800 13px var(--px,monospace);letter-spacing:.05em;margin:8px 0}
+`;document.head.appendChild(st)})();
+function rkMove(now,before,wk0){if(wk0)return'<span class="rkmv eq">\u2013</span>';if(!before)return'<span class="rkmv nw">NEW</span>';const d=before-now;return d>0?`<span class="rkmv up">\u25b2${d}</span>`:d<0?`<span class="rkmv dn">\u25bc${-d}</span>`:'<span class="rkmv eq">\u2013</span>'}
+function rkBar(v,lo,hi){return`<div class="rkbar"><i style="width:${clamp((v-lo)/((hi-lo)||1)*100,4,100)}%"></i></div>`}
+
+// ---------------- COACH MODE ----------------
+const _ccPollRK=ccPoll;
+ccPoll=function(){const c=G.cc;const key=G.year+':'+c.wk+':'+c.phase;if(c.pollKey!==key){c.prevPoll=c.poll?c.poll.slice(0,40):null;c.pollKey=key}_ccPollRK();
+ try{if(c.phase==='reg'){if(c.wk===0||!c.rkHist||c.rkY!==G.year){c.rkHist=[];c.rkY=G.year}c.rkHist[c.wk]=c.rank[G.teamId]}}catch(e){}};
+function ccPrevRank(id){const p=G.cc.prevPoll;if(!p)return 0;const i=p.indexOf(id);return i>=0&&i<25?i+1:0}
+CCV.pv=CCV.pv||'top';
+ccTabPoll=function(){const c=G.cc;if(!c.poll)ccPoll();const v=CCV.pv;
+ const tabs=`<div class="tabs">${[['top','TOP 25'],['conf','CONFERENCES'],['mine','MY PROGRAM']].map(([k,n])=>`<button class="btn sm ${v===k?'on':''}" onclick="CCV.pv='${k}';coachHub('poll')">${n}</button>`).join('')}</div>`;
+ let body='';try{body=v==='conf'?ccRkConf():v==='mine'?ccRkMine():ccRkTop()}catch(e){body=`<p class="bad">${esc(String(e))}</p>`}
+ return tabs+body+(c.field?`<h3>${esc(CC_NAT[G.sport].name.toUpperCase())} FIELD</h3><p>${c.field.map((id,i)=>`${i+1}. ${esc(TM(id).name)}`).join(' \u00b7 ')}</p>`:'')+(c.natK&&c.natK.log?ccBracketHTML():'')};
+function ccRkTop(){const c=G.cc;const top=c.poll.slice(0,25);const P=top.map(ccPower);const hi=Math.max(...P),lo=Math.min(...P)-2;const wk0=c.wk===0&&c.phase==='reg';
+ const me=c.rank[G.teamId];
+ return`<p class="dim">${wk0?'Preseason poll':c.phase==='reg'?`Week ${c.wk} poll`:'Final poll'} \u00b7 \u25b2\u25bc shows the change since last week.</p>
+ <div class="tw"><table><tr><th>#</th><th></th><th>TEAM</th><th>RECORD</th><th>CONF</th><th>POWER</th><th>LAST</th></tr>${top.map((id,i)=>{const t=TM(id),r=c.tbl[id],pr=ccPrevRank(id);
+  return`<tr class="${id===G.teamId?'me':''}"><td><b>${i+1}</b></td><td>${rkMove(i+1,pr,wk0)}</td><td><span class="rkdot" style="background:${esc(t.color||'#888')}"></span>${esc(t.name)}</td><td>${r.w}-${r.l}</td><td class="dim">${esc(t.conf||'')}</td><td>${rkBar(P[i],lo,hi)}</td><td class="dim">${wk0||!pr?'\u2013':pr}</td></tr>`}).join('')}</table></div>
+ <p class="rkvotes"><b>Also receiving votes:</b> ${c.poll.slice(25,32).map(id=>`${esc(TM(id).name)} (${c.tbl[id].w}-${c.tbl[id].l})`).join(', ')}</p>
+ ${me>25?`<p>Your team is <b>#${me}</b> in the full ranking${me<=32?' and receiving votes':''}.</p>`:''}`}
+function ccRkConf(){const c=G.cc;const L=G.world.confNames.map(cn=>{const ids=Object.keys(G.world.teams).filter(id=>TM(id).conf===cn);if(!ids.length)return null;const pw=ids.reduce((s,id)=>s+ccPower(id),0)/ids.length;
+  const w=ids.reduce((s,id)=>s+c.tbl[id].w,0),l=ids.reduce((s,id)=>s+c.tbl[id].l,0);const best=ids.slice().sort((a,b)=>c.rank[a]-c.rank[b])[0];return{cn,pw,w,l,best,n25:ids.filter(id=>c.rank[id]<=25).length,mine:ids.includes(G.teamId)}}).filter(Boolean).sort((a,b)=>b.pw-a.pw);
+ const hi=Math.max(...L.map(x=>x.pw)),lo=Math.min(...L.map(x=>x.pw))-2;
+ return`<p class="dim">Conferences ranked by the average strength and record of their teams.</p><div class="tw"><table><tr><th>#</th><th>CONFERENCE</th><th>STRENGTH</th><th>IN TOP 25</th><th>RECORD</th><th>BEST TEAM</th></tr>${L.map((x,i)=>`<tr class="${x.mine?'me':''}"><td><b>${i+1}</b></td><td>${esc(x.cn)}</td><td>${rkBar(x.pw,lo,hi)}</td><td>${x.n25?'\u2b50'.repeat(Math.min(x.n25,6))+(x.n25>6?'+':''):'<span class="dim">\u2013</span>'}</td><td>${x.w}-${x.l}</td><td>${c.rank[x.best]<=25?'#'+c.rank[x.best]+' ':''}${esc(TM(x.best).name)}</td></tr>`).join('')}</table></div>`}
+function ccRkMine(){const c=G.cc,id=G.teamId;const rk=c.rank[id],pr=ccPrevRank(id);const H=(c.rkY===G.year?c.rkHist||[]:[]).map((r,w)=>r==null?null:{w,r}).filter(Boolean);
+ const best=H.length?Math.min(...H.map(x=>x.r)):rk,pre=H.length?H[0].r:rk;const crd=(n,v,sub)=>`<div class="rkcard"><small>${n}</small><div class="rkbig">${v}</div>${sub?`<div class="dim">${sub}</div>`:''}</div>`;const lab=r=>r<=25?'#'+r:'#'+r;
+ const conf=TM(id).conf;const cr=typeof ccConfOrder==='function'?ccConfOrder(conf).indexOf(id)+1:0;const cls=typeof ccClassRank==='function'?ccClassRank():0;
+ return`<div class="rkcards">${crd('NATIONAL RANK',lab(rk),rk<=25?(pr?rkMove(rk,pr):'NEW THIS WEEK'):'unranked')}${crd('BEST THIS SEASON',lab(best))}${crd('PRESEASON',lab(pre))}${cr?crd('IN '+esc(String(conf).toUpperCase()),'#'+cr):''}${cls?crd('RECRUITING CLASS','#'+cls):''}</div>
+ ${H.length>=2?`<h3>RANK THROUGH THE SEASON</h3>${vChart([{n:'Rank',c:'#ffc94a',d:H.map(x=>({l:x.w?'Wk '+x.w:'Pre',v:Math.min(x.r,40)}))}],{inv:true,min:1,max:40,fmt:v=>'#'+Math.round(v),label:'Your poll rank each week (lower is better)'})}`:'<p class="dim">Your weekly climb appears here once the season is under way.</p>'}
+ ${(c.hist||[]).length?`<h3>FINAL RANK BY SEASON</h3><div class="tw"><table><tr><th>SEASON</th><th>RECORD</th><th>FINAL RANK</th></tr>${c.hist.slice(-8).reverse().map(x=>`<tr><td>${esc(String(x.y))}</td><td>${x.w}-${x.l}</td><td>${x.rk&&x.rk<=25?'<b class="gold">#'+x.rk+'</b>':'<span class="dim">#'+(x.rk||'\u2013')+'</span>'}</td></tr>`).join('')}</table></div>`:''}`}
+
+
+// ================= DEEPER WORLD SIM: every team plays every week, star players on every team build real stat lines,
+// national / state / league polls and standings, and stat leaders you can compare yourself against.
+// Covers college + school PLAYER careers (high school, NCAA, junior hockey, soccer academy) and COLLEGE COACH careers. =================
+(function(){const st=document.createElement('style');st.textContent=`
+.sdlead{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px;margin:8px 0 12px}
+.sdcat{background:#18213b;border:1px solid var(--line,#2a3658);border-radius:10px;padding:8px 10px}
+.sdcat h4{margin:0 0 6px;font:800 11px var(--px,monospace);letter-spacing:.06em;color:var(--dim,#9aa6c8)}
+.sdrow{display:grid;grid-template-columns:18px 1fr auto;gap:6px;align-items:center;font-size:13px;padding:2px 0}
+.sdrow .sdn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sdrow .sdn small{color:var(--dim,#9aa6c8)}
+.sdrow b{font:800 13px var(--px,monospace)}.sdrow.me{color:var(--gold,#ffc94a)}.sdrow.me b{color:var(--gold,#ffc94a)}
+.sdrow i{grid-column:2/4;height:4px;border-radius:2px;background:#24304f;overflow:hidden;display:block;margin-top:-1px}.sdrow i em{display:block;height:100%;background:#4f8cff}.sdrow.me i em{background:var(--gold,#ffc94a)}
+.sdgap{border-top:1px dashed #2a3658;margin:3px 0}
+`;document.head.appendChild(st)})();
+const SD_TEAM=['football','basketball','hockey','soccer'];
+const SD_PROF={football:['QB','RB','WR','LB'],basketball:['G','F','C'],hockey:['C','W','D','G'],soccer:['FW','MF','GK']};
+const SD_PN={QB:'QB',RB:'RB',WR:'WR',LB:'LB',G:'G',F:'F',C:'C',W:'W',D:'D',FW:'FW',MF:'MF',GK:'GK'};
+const SD_CAT={
+ football:[['PASSING YARDS','passYds'],['RUSHING YARDS','rushYds'],['RECEIVING YARDS','recYds'],['TOUCHDOWNS',o=>(o.passTD||0)+(o.rushTD||0)+(o.recTD||0)],['TACKLES','tkl'],['SACKS','sack']],
+ basketball:[['POINTS PER GAME','pts',1],['REBOUNDS PER GAME','reb',1],['ASSISTS PER GAME','ast',1],['STEALS','stl'],['BLOCKS','blk']],
+ hockey:[['POINTS',o=>(o.goal||0)+(o.assist||0)],['GOALS','goal'],['ASSISTS','assist'],['SAVES','sv']],
+ soccer:[['GOALS','goal'],['ASSISTS','assist'],['CLEAN SHEETS','cs']]};
+const SD_CATPOS={sv:['G'],cs:['GK'],passYds:['QB'],rushYds:['QB','RB'],recYds:['WR','RB'],tkl:['LB'],sack:['LB'],TOUCHDOWNS:['QB','RB','WR']};
+function sdFits(o,c){const k=typeof c[1]==='string'?c[1]:c[0];const P=SD_CATPOS[k];return!P||!o.pos||P.includes(o.pos)}
+// map any position name to one of the star slots
+function sdSlot(sp,pos){pos=String(pos||'').toUpperCase();
+ if(sp==='football')return pos==='QB'?'QB':pos==='RB'||pos==='FB'?'RB':/WR|TE/.test(pos)?'WR':/LB|DL|DE|DT|DB|CB|S$|SS|FS|EDGE/.test(pos)?'LB':null;
+ if(sp==='basketball')return/PG|SG|^G/.test(pos)?'G':/SF|PF|^F/.test(pos)?'F':pos==='C'?'C':'F';
+ if(sp==='hockey')return pos==='G'||pos==='GK'?'G':pos==='D'||/DEF/.test(pos)?'D':/W/.test(pos)?'W':'C';
+ if(sp==='soccer')return/GK/.test(pos)?'GK':/ST|FW|CF|LW|RW/.test(pos)?'FW':'MF';return null}
+function sdAdd(o,k,v){v=Math.max(0,Math.round(v));if(v)o[k]=(o[k]||0)+v}
+function sdLine(sp,pos,p,op,q){const o={};
+ if(sp==='football'){const td=p/7;
+  if(pos==='QB'){sdAdd(o,'passYds',(205+45*q+gauss()*55)*(.65+p/60));sdAdd(o,'passTD',poisson(Math.max(.1,td*.55*(1+.2*q))));sdAdd(o,'int',poisson(Math.max(.1,.9-.35*q)));sdAdd(o,'rushYds',8+gauss()*14)}
+  else if(pos==='RB'){sdAdd(o,'rushYds',(72+28*q+gauss()*30)*(.7+p/70));sdAdd(o,'rushTD',poisson(Math.max(.05,td*.28)));const r=poisson(2);sdAdd(o,'rec',r);sdAdd(o,'recYds',r*(7+gauss()*2))}
+  else if(pos==='WR'){const r=poisson(Math.max(1,4.6+q));sdAdd(o,'rec',r);sdAdd(o,'recYds',r*(13.5+gauss()*3+2*q));sdAdd(o,'recTD',poisson(Math.max(.05,td*.22)))}
+  else{sdAdd(o,'tkl',poisson(Math.max(2,6.5+q*1.5)));sdAdd(o,'sack',poisson(Math.max(.05,.45+.25*q)));sdAdd(o,'defInt',poisson(Math.max(.02,.12+.05*q)))}}
+ else if(sp==='basketball'){const sh=({G:.165,F:.15,C:.135}[pos]||.15)*(p>95?95/p:1);sdAdd(o,'pts',p*sh*(1+.18*q)+gauss()*4.5);sdAdd(o,'reb',({G:3.5,F:6.5,C:9}[pos]||5)*(1+.15*q)+gauss()*2);sdAdd(o,'ast',({G:5.5,F:2.5,C:1.5}[pos]||2)*(1+.15*q)+gauss()*1.5);sdAdd(o,'stl',poisson(pos==='G'?1.4:.8));sdAdd(o,'blk',poisson(pos==='C'?1.8:.4))}
+ else if(sp==='hockey'){if(pos==='G'){const sa=Math.max(op,Math.round(30+gauss()*5));sdAdd(o,'sv',sa-op);sdAdd(o,'ga',op)}
+  else{const sh=({C:.2,W:.18,D:.07}[pos]||.15)*(1+.25*q);for(let i=0;i<p;i++){if(chance(sh))sdAdd(o,'goal',1);else if(chance(sh*1.6))sdAdd(o,'assist',1)}sdAdd(o,'shot',poisson(pos==='D'?2:3)+q);sdAdd(o,'hit',poisson(pos==='D'?2.5:1.5))}}
+ else if(sp==='soccer'){if(pos==='GK'){if(op===0)sdAdd(o,'cs',1)}else{const sh=({FW:.3,MF:.14}[pos]||.12)*(1+.25*q);for(let i=0;i<p;i++){if(chance(sh))sdAdd(o,'goal',1);else if(chance(sh*1.3))sdAdd(o,'assist',1)}}}
+ return o}
+function sdStars(q0,skip,names){return SD_PROF[G.sport].filter(s=>s!==skip).map(pos=>{const nm=names&&names[pos];return{n:nm?nm.n:rname(),pos,q:clamp((nm?nm.q:q0)+gauss()*.3,-1.3,1.3),gp:0,st:{}}})}
+function sdPlay(stars,p,op){(stars||[]).forEach(s=>{s.gp++;const o=sdLine(G.sport,s.pos,p,op,s.q);for(const k in o)s.st[k]=(s.st[k]||0)+o[k]})}
+// leaders: list of {n,t,gp,st,me}
+function sdVal(o,c){const f=c[1];const raw=typeof f==='function'?f(o.st):(o.st[f]||0);return c[2]?(o.gp?raw/o.gp:0):raw}
+function sdLeadersHTML(list,scope){const sp=G.sport;const C=SD_CAT[sp];if(!C)return'';const maxGp=Math.max(0,...list.map(o=>o.gp||0));if(!maxGp)return'<p class="dim">Leaders appear after the first games.</p>';const minG=Math.max(1,Math.round(maxGp*.4));
+ return`<div class="sdlead">${C.map(c=>{const elig=list.filter(o=>!c[2]||(o.gp||0)>=minG);const all=elig.map(o=>({o,v:sdVal(o,c)})).filter(x=>x.v>0||(x.o.me&&sdFits(x.o,c))).sort((a,b)=>b.v-a.v);if(!all.length)return'';const top=all.slice(0,5);const mi=all.findIndex(x=>x.o.me);const mx=all[0].v||1;
+  const row=(x,i)=>`<div class="sdrow ${x.o.me?'me':''}"><span>${i+1}</span><span class="sdn">${esc(x.o.n)} <small>${esc(x.o.tn||'')}</small></span><b>${c[2]?x.v.toFixed(1):fmt(x.v)}</b><i><em style="width:${clamp(x.v/mx*100,2,100)}%"></em></i></div>`;
+  return`<div class="sdcat"><h4>${c[0]}</h4>${top.map(row).join('')}${mi>=5?`<div class="sdgap"></div>${row(all[mi],mi)}`:''}</div>`}).join('')}</div><p class="dim">${scope} leaders${C.some(c=>c[2])?` \u00b7 per-game stats need ${minG}+ games`:''}.</p>`}
+function sdLeaderRanks(list){const C=SD_CAT[G.sport]||[];const maxGp=Math.max(0,...list.map(o=>o.gp||0));const minG=Math.max(1,Math.round(maxGp*.4));const out=[];
+ C.forEach(c=>{const elig=list.filter(o=>!c[2]||(o.gp||0)>=minG);const all=elig.map(o=>({o,v:sdVal(o,c)})).filter(x=>x.v>0||(x.o.me&&sdFits(x.o,c))).sort((a,b)=>b.v-a.v);const i=all.findIndex(x=>x.o.me);if(i>=0&&all[i].v>0)out.push([c[0],i+1])});return out}
+
+// ================= SCHOOL & COLLEGE PLAYER CAREERS =================
+function amLgOn(){const a=G&&G.am;return!!(a&&SD_TEAM.includes(G.sport)&&a.sched&&a.team&&a.stage!=='draft'&&typeof amOn==='function'&&amOn())}
+function amLgScope(){const a=G.am;return a.lvl==='NCAA'?'National':a.lvl==='HS'?'State':'League'}
+function amLgPoll(){const a=G.am;return a.lvl==='NCAA'||a.lvl==='HS'}
+function amLgKey(){const a=G.am;return[a.yr,a.lvl,a.team.name,a.sched.length,G.year].join('|')}
+function amLgInit(){const a=G.am;if(!amLgOn())return;const T={};const add=(n,c,s,p)=>{if(!n||T[n])return;T[n]={w:0,l:0,d:0,pf:0,pa:0,s:+s||55,p:p||0,c:c||pick(AM_COLS)}};
+ add(a.team.name,a.team.color,a.team.str,a.team.pres);
+ if(a.lvl==='NCAA')(AM_COL[G.sport]||[]).forEach(x=>add(x[0],x[1],amStr(x[2],'NCAA')+gauss()*1.2,x[2]));
+ if(a.lvl==='CHL'&&typeof AM_JR!=='undefined')AM_JR.forEach(x=>add(x[0],x[1],amStr(x[2],'CHL')+gauss(),x[2]));
+ a.sched.forEach(g=>g.opp&&add(g.opp.name,g.opp.color,g.opp.str,0));
+ let k=0;const want=a.lvl==='HS'?16:a.lvl==='NCAA'?24:14;while(Object.keys(T).length<want&&k++<80){const n=a.lvl==='HS'?amHSName():`${pick(AM_TOWNS)} ${G.sport==='soccer'?pick(['Academy','Youth','Juniors','U18']):pick(AM_MASC)}`;add(n,null,a.team.str-3+gauss()*3,0)}
+ const ss=Object.values(T).map(t=>t.s);const mean=ss.reduce((x,y)=>x+y,0)/ss.length;
+ const my=sdSlot(G.sport,G.pos);const pl={};Object.keys(T).forEach(n=>pl[n]=sdStars((T[n].s-mean)/5,n===a.team.name?my:null));
+ a.lg={T,pl,mean,hist:[],prev:null,key:amLgKey(),bestMe:null};delete a.rp;
+ // catch up: everyone else plays the games already played this season
+ const done=Math.min(a.gi||0,a.sched.length);const wr=(a.w||0)/Math.max(1,(a.w||0)+(a.l||0));
+ for(let i=0;i<done;i++){const opp=a.sched[i].opp&&a.sched[i].opp.name;const won=chance(wr);const[x,y]=amLgFake(won);amLgRound({opp,sf:x,sa:y,won},true)}
+ const me=T[a.team.name];me.w=a.w||0;me.l=a.l||0;me.d=0}
+function amLgFake(won){const[a,b]=simScore(60,60,true);const hi=Math.max(a,b),lo=Math.min(a,b);return hi===lo?[hi+(won?1:0),lo+(won?0:1)]:won?[hi,lo]:[lo,hi]}
+function amLgRec(t,f,a,won){t.pf+=f;t.pa+=a;if(won===true||(won==null&&f>a))t.w++;else if(won===false||(won==null&&f<a))t.l++;else t.d++}
+function amLgRound(r,others){const a=G.am,L=a.lg,T=L.T,us=a.team.name;L.prev=amLgOrder().slice(0,40);
+ if(others){const skip=new Set([us]);if(r&&r.opp)skip.add(r.opp);const rest=shuffle(Object.keys(T).filter(n=>!skip.has(n)));
+  for(let i=0;i+1<rest.length;i+=2){const x=rest[i],y=rest[i+1];const[sx,sy]=simScore(T[x].s,T[y].s,true);const dr=G.sport==='soccer'&&sx===sy;amLgRec(T[x],sx,sy,dr?undefined:sx>sy);amLgRec(T[y],sy,sx,dr?undefined:sy>sx);sdPlay(L.pl[x],sx,sy);sdPlay(L.pl[y],sy,sx)}}
+ if(r){if(r.opp&&!T[r.opp]){T[r.opp]={w:0,l:0,d:0,pf:0,pa:0,s:a.team.str,p:0,c:'#888'};L.pl[r.opp]=sdStars(0)}
+  const dr=r.sf===r.sa&&G.sport==='soccer'&&r.won==null;amLgRec(T[us],r.sf,r.sa,dr?undefined:r.won);if(r.opp){amLgRec(T[r.opp],r.sa,r.sf,dr?undefined:!r.won);sdPlay(L.pl[r.opp],r.sa,r.sf)}sdPlay(L.pl[us],r.sf,r.sa)}
+ L.hist.push(amLgRank(us))}
+function amLgPow(t){const gp=t.w+t.l+t.d;return(t.w+t.d*.5+3)/(gp+6)*42+(t.s-(G.am.lg.mean||60))*.55+(t.p||0)*.5}
+function amLgPts(t){return G.sport==='soccer'?t.w*3+t.d:t.w*2}
+function amLgOrder(){const T=G.am.lg.T;const k=Object.keys(T);if(amLgPoll())return k.sort((a,b)=>amLgPow(T[b])-amLgPow(T[a]));return k.sort((a,b)=>amLgPts(T[b])-amLgPts(T[a])||(T[b].pf-T[b].pa)-(T[a].pf-T[a].pa)||T[b].pf-T[a].pf)}
+function amLgRank(n){const i=amLgOrder().indexOf(n);return i<0?99:i+1}
+function amLgSize(){const n=Object.keys(G.am.lg.T).length;return G.am.lvl==='NCAA'?Math.min(25,n-3):G.am.lvl==='HS'?Math.min(10,n-2):n}
+function amLgList(){const a=G.am,L=a.lg;const out=[];for(const t in L.pl)(L.pl[t]||[]).forEach(s=>out.push({n:s.n,tn:t,gp:s.gp,st:s.st,pos:s.pos}));const st=a.st||{};out.push({n:G.name+' (you)',tn:a.team.name,gp:st.apps||0,st,me:1,pos:sdSlot(G.sport,G.pos)});return out}
+function amLgEnsure(){const a=G.am;if(!amLgOn())return false;if(!a.lg||a.lg.key!==amLgKey())amLgInit();return!!a.lg}
+function amPosRank(){const a=G.am;try{if(a.lg&&(a.st||{}).apps){const my=sdSlot(G.sport,G.pos);const L=amLgList().filter(o=>o.pos===my);const C=(SD_CAT[G.sport]||[]).filter(c=>{const k=typeof c[1]==='string'?c[1]:c[0];return SD_CATPOS[k]?SD_CATPOS[k].includes(my):true});
+ const R=C.map(c=>{const all=L.map(o=>({o,v:sdVal(o,c)})).sort((x,y)=>y.v-x.v);const me=all.find(x=>x.o.me);return me&&me.v>0?all.indexOf(me)+1:null}).filter(x=>x).sort((x,y)=>x-y);if(R.length)return Math.round((R[0]+(R[1]||R[0]))/2)}}catch(e){}const avg=amAvg(a.st||{});const sc=G.ovr+(avg?(avg-6.6)*3:0)+(G.pot-80)*.15;return clamp(Math.round(Math.exp((78-sc)/4.2)),1,400)}
+function amPosShort(){const n=(SP().posNames||{})[G.pos]||G.pos;return String(G.pos).length<=3?String(G.pos).toUpperCase():n}
+function amLgHTML(){const a=G.am,L=a.lg,T=L.T,us=a.team.name;const N=amLgSize();const ord=amLgOrder();const me=ord.indexOf(us)+1;const pr=L.prev?L.prev.indexOf(us)+1:0;const wk0=!L.prev;const poll=amLgPoll();const scope=amLgScope();
+ const crd=(n,v,sub)=>`<div class="rkcard"><small>${n}</small><div class="rkbig">${v}</div>${sub?`<div class="dim">${sub}</div>`:''}</div>`;const H=L.hist.map((r,w)=>({w:w+1,r}));
+ const rec=t=>G.sport==='soccer'?`${t.w}-${t.d}-${t.l}`:`${t.w}-${t.l}`;const pos=amPosRank();const ranks=sdLeaderRanks(amLgList()).sort((x,y)=>x[1]-y[1]);
+ const P=ord.map(n=>poll?amLgPow(T[n]):amLgPts(T[n]));const hi=Math.max(...P.slice(0,N)),lo=Math.min(...P.slice(0,N))-1;
+ return`<h3>${scope.toUpperCase()} RANKINGS</h3><div class="rkcards">${crd(poll?'TEAM RANK':'LEAGUE POSITION',poll?(me<=N?'#'+me:'NR'):ord.length?me+'<small class="dim" style="font-size:14px"> / '+ord.length+'</small>':'\u2013',poll?(me<=N?(wk0?'preseason':rkMove(me,pr&&pr<=N?pr:0)):`#${me} of ${ord.length}`):`${amLgPts(T[us])} pts`)}
+ ${crd('YOU AT '+esc(String(amPosShort()).toUpperCase()),'#'+pos,pos<=10?'among the very best':pos<=50?'nationally ranked':'keep climbing')}
+ ${ranks.length?crd('YOUR BEST STAT RANK','#'+ranks[0][1],esc(ranks[0][0].toLowerCase())):''}</div>
+ ${H.length>=3?vChart([{n:'Rank',c:'#ffc94a',d:H.map(x=>({l:'G'+x.w,v:Math.min(x.r,poll?N+5:ord.length)}))}],{inv:true,min:1,max:poll?N+5:ord.length,h:130,fmt:v=>'#'+Math.round(v),label:`Your team's ${poll?'poll rank':'league position'} after each game`}):''}
+ <details class="rkdet"><summary>${poll?(scope==='National'?'NATIONAL TOP '+N:'STATE TOP '+N):'LEAGUE STANDINGS'}</summary><div class="tw"><table><tr><th>#</th>${poll?'<th></th>':''}<th>TEAM</th><th>${G.sport==='soccer'?'W-D-L':'W-L'}</th><th>PF</th><th>PA</th><th>${poll?'POWER':'PTS'}</th></tr>${ord.slice(0,N).map((n,i)=>{const t=T[n];const p0=L.prev?L.prev.indexOf(n)+1:0;
+  return`<tr class="${n===us?'me':''}"><td><b>${i+1}</b></td>${poll?`<td>${rkMove(i+1,p0&&p0<=N?p0:0,wk0)}</td>`:''}<td><span class="rkdot" style="background:${esc(t.c||'#888')}"></span>${esc(n)}</td><td>${rec(t)}</td><td>${t.pf}</td><td>${t.pa}</td><td>${poll?rkBar(P[i],lo,hi):'<b>'+amLgPts(t)+'</b>'}</td></tr>`}).join('')}${poll&&me>N?`<tr class="me"><td><b>${me}</b></td><td></td><td>${esc(us)}</td><td>${rec(T[us])}</td><td>${T[us].pf}</td><td>${T[us].pa}</td><td>${rkBar(P[me-1],lo,hi)}</td></tr>`:''}</table></div></details>
+ <details class="rkdet"><summary>${scope.toUpperCase()} STAT LEADERS</summary>${sdLeadersHTML(amLgList(),scope)}</details>`}
+if(typeof amNewSeason==='function'){const _amNSsd=amNewSeason;amNewSeason=function(){const r=_amNSsd.apply(this,arguments);try{if(amLgOn())amLgInit();else if(G.am)G.am.lg=null}catch(e){console.warn('league',e)}return r}}
+if(typeof amAfter==='function'){const _amAfterSD=amAfter;amAfter=function(g,R,mode){const a=G.am;let ctx=null;try{if(amLgEnsure()){const us=R.us,sf=R.score[us],sa=R.score[1-us];const won=R.pens?R.pens[us]>R.pens[1-us]:sf>sa;ctx={opp:g.opp&&g.opp.name,sf,sa,won:G.sport==='soccer'&&sf===sa&&!R.pens?null:won,reg:a.sched.includes(g)}}}catch(e){}
+ const r=_amAfterSD.apply(this,arguments);try{if(ctx&&a.lg)amLgRound(ctx,ctx.reg)}catch(e){console.warn('league',e)}return r}}
+if(typeof amSeasonEnd==='function'){const _amSEsd=amSeasonEnd;amSeasonEnd=function(){const a=G.am;try{if(!a.ending&&a.lg&&amLgOn()){const r=amLgRank(a.team.name),N=amLgSize();a.log=a.log||[];const sc=amLgScope();
+  a.log.unshift(amLgPoll()?(r<=N?`${a.team.name} finished ranked #${r} in the ${sc==='State'?'state':'nation'}.`:`${a.team.name} finished the season unranked.`):`${a.team.name} finished ${ord(r)} in the league.`);
+  sdLeaderRanks(amLgList()).filter(x=>x[1]===1).forEach(x=>a.log.unshift(`You led the ${sc==='National'?'nation':sc==='State'?'state':'league'} in ${x[0].toLowerCase()}.`));(a.rkFinal=a.rkFinal||[]).push({yr:a.yr,lvl:a.lvl,rk:r})}}catch(e){}return _amSEsd.apply(this,arguments)}}
+if(typeof amHub==='function'){const _amHubSD=amHub;amHub=function(){const r=_amHubSD.apply(this,arguments);try{if(!amLgEnsure())return r;const a=G.am,T=a.lg.T,N=amLgSize();
+  const g=amNext&&amNext();const h=document.querySelector('h2.mtitle');if(h&&g&&g.opp&&amLgPoll()&&!h.dataset.rk){const o=amLgRank(g.opp.name);if(T[g.opp.name]&&o<=N){h.dataset.rk=1;const nm=(typeof amEsc==='function'?amEsc:esc)(g.opp.name);h.innerHTML=h.innerHTML.replace(nm,`<span class="gold">#${o}</span> ${nm}`)}}
+  const secs=document.querySelectorAll('section.panel');const s=secs[1]||secs[0];if(s&&!s.querySelector('.rkcards')){const k=s.querySelector('.kpis');(k||s).insertAdjacentHTML(k?'afterend':'afterbegin',amLgHTML())}}catch(e){console.warn('league',e)}return r}}
+
+// ================= COLLEGE COACH: star players on every team, national leaders, team stats =================
+function ccLd(){const c=G.cc;if(!c.ld||c.ld.y!==G.year)c.ld={y:G.year,pl:{}};return c.ld}
+function ccStarsFor(id){const L=ccLd();if(L.pl[id])return L.pl[id];
+ if(id===G.teamId){const names={};SD_PROF[G.sport].forEach(pos=>{const p=(G.roster||[]).filter(x=>!x.ghost&&sdSlot(G.sport,x.pos)===pos).sort((a,b)=>b.ovr-a.ovr)[0];if(p)names[pos]={n:p.name,q:clamp((p.ovr-72)/7,-1.2,1.3),id:p.id}});
+  L.pl[id]=SD_PROF[G.sport].map(pos=>{const nm=names[pos];return{n:nm?nm.n:rname(),pid:nm?nm.id:null,pos,q:nm?nm.q:0,gp:0,st:{}}})}
+ else L.pl[id]=sdStars(clamp(((TM(id).str||70)-70)/8,-1.2,1.2));return L.pl[id]}
+const _ccRecSD=ccRec;ccRec=function(h,a,sh,sa,conf){_ccRecSD.apply(this,arguments);try{if(SD_TEAM.includes(G.sport)&&G.cc&&G.world.teams[h]&&G.world.teams[a]){sdPlay(ccStarsFor(h),sh,sa);sdPlay(ccStarsFor(a),sa,sh)}}catch(e){}};
+function ccLdList(){const L=ccLd();const out=[];for(const id in L.pl)L.pl[id].forEach(s=>out.push({n:s.n,tn:TM(id).name,gp:s.gp,st:s.st,me:id===G.teamId,pos:s.pos}));return out}
+function ccRkLeaders(){const list=ccLdList();return`<p class="dim">Stat leaders across the country. Your players are highlighted.</p>${sdLeadersHTML(list,'National')}`}
+function ccRkTeam(){const c=G.cc;const ids=Object.keys(G.world.teams).filter(id=>{const r=c.tbl[id];return r&&(r.w+r.l)>0});if(!ids.length)return'<p class="dim">Team stats appear after the first week.</p>';
+ const gp=id=>{const r=c.tbl[id];return r.w+r.l};const off=id=>c.tbl[id].pf/gp(id),def=id=>c.tbl[id].pa/gp(id),mar=id=>off(id)-def(id);
+ const card=(title,f,asc)=>{const L=ids.slice().sort((a,b)=>asc?f(a)-f(b):f(b)-f(a));const mi=L.indexOf(G.teamId);const vals=L.map(f);const mx=Math.max(...vals.map(Math.abs))||1;
+  const row=(id,i)=>`<div class="sdrow ${id===G.teamId?'me':''}"><span>${i+1}</span><span class="sdn">${esc(TM(id).name)} <small>${c.tbl[id].w}-${c.tbl[id].l}</small></span><b>${f(id).toFixed(1)}</b><i><em style="width:${clamp((asc?(mx-f(id))/mx:Math.abs(f(id))/mx)*100,3,100)}%"></em></i></div>`;
+  return`<div class="sdcat"><h4>${title}</h4>${L.slice(0,6).map(row).join('')}${mi>=6?`<div class="sdgap"></div>${row(L[mi],mi)}`:''}</div>`};
+ return`<p class="dim">Per-game team numbers for all ${ids.length} programs.</p><div class="sdlead">${card('SCORING OFFENSE',off)}${card('SCORING DEFENSE',def,true)}${card('POINT DIFFERENTIAL',mar)}</div>`}
+// add the two new views to the RANKINGS tab
+const _ccTabPollSD=ccTabPoll;ccTabPoll=function(){const v=CCV.pv;let html;
+ if(v==='lead'||v==='tstat'){CCV.pv='top';html=_ccTabPollSD();CCV.pv=v;const i=html.indexOf('</div>');let body='';try{body=v==='lead'?ccRkLeaders():ccRkTeam()}catch(e){body=`<p class="bad">${esc(String(e))}</p>`}
+  const tabs=html.slice(0,i).replace(/class="btn sm on"/g,'class="btn sm"');const rest=html.slice(i+6);html=tabs+'</div>'+body+(rest.includes('FIELD</h3>')?rest.slice(rest.indexOf('<h3>'+esc(CC_NAT[G.sport].name.toUpperCase()))):'')}
+ else html=_ccTabPollSD();
+ return html.replace(/(<button class="btn sm[^"]*" onclick="CCV.pv='mine';coachHub\('poll'\)">MY PROGRAM<\/button>)/,`$1<button class="btn sm ${v==='lead'?'on':''}" onclick="CCV.pv='lead';coachHub('poll')">STAT LEADERS</button><button class="btn sm ${v==='tstat'?'on':''}" onclick="CCV.pv='tstat';coachHub('poll')">TEAM STATS</button>`)};
+
+// ================= GAME GUIDE: a full, illustrated deep dive into every system =================
+// Chapter index with search, ~40 short pages with diagrams, "\u2753" buttons in every career hub that open the right chapter.
+(function(){const st=document.createElement('style');st.textContent=`
+.gdidx{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin:10px 0}
+.gdtile{background:#18213b;border:1px solid var(--line,#2a3658);border-radius:12px;padding:12px;cursor:pointer;text-align:left;color:inherit;display:flex;flex-direction:column;gap:4px;min-height:112px;position:relative;font:inherit}
+.gdtile:hover{border-color:var(--gold,#ffc94a);transform:translateY(-1px)}.gdtile .gi{font-size:28px;line-height:1}.gdtile b{font:800 13px var(--px,monospace);letter-spacing:.04em}.gdtile span{color:var(--dim,#9aa6c8);font-size:13px}
+.gdtile .gdok{position:absolute;top:8px;right:10px;color:var(--green,#6fe08a);font-weight:800}.gdtile small{color:var(--dim,#9aa6c8);font:700 10px var(--px,monospace);margin-top:auto}
+.gdflow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:10px 0}.gdflow .st{background:#18213b;border:1px solid var(--line,#2a3658);border-radius:10px;padding:8px 10px;text-align:center;min-width:86px}
+.gdflow .st i{display:block;font-style:normal;font-size:22px}.gdflow .st b{display:block;font:800 11px var(--px,monospace);letter-spacing:.04em}.gdflow .st small{display:block;color:var(--dim,#9aa6c8);font-size:11px;max-width:130px}
+.gdflow .ar{color:var(--gold,#ffc94a);font-weight:800;font-size:18px}.gdflow .st.hl{border-color:var(--gold,#ffc94a);background:#2a2614}
+.gdgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin:8px 0 12px}
+.gdc{background:#18213b;border:1px solid var(--line,#2a3658);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:5px;min-width:0}
+.gdc .gi{font-size:22px}.gdc b{font:800 12px var(--px,monospace);letter-spacing:.04em}.gdc span{color:var(--dim,#9aa6c8);font-size:13px}
+.gdkey{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0}.gdkey span{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--dim,#9aa6c8)}.gdkey i{width:14px;height:14px;border-radius:3px;display:inline-block}
+.gdscale{display:flex;height:26px;border-radius:8px;overflow:hidden;margin:6px 0 2px}.gdscale i{flex:1;display:flex;align-items:center;justify-content:center;font:800 11px var(--px,monospace);color:#0b1020;font-style:normal}
+.gdscalel{display:flex;justify-content:space-between;color:var(--dim,#9aa6c8);font-size:11px}
+.gdpage{display:flex;flex-direction:column;gap:8px}.gdpage>p{margin:4px 0}
+.gdnav{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;margin-top:10px}
+.gdpg{display:flex;gap:5px;flex-wrap:wrap}.gdpg button{width:26px;height:26px;padding:0;border-radius:50%;font:800 11px var(--px,monospace)}
+.gdtip{border-left:4px solid var(--gold,#ffc94a);background:#2a261455;padding:8px 10px;border-radius:0 8px 8px 0;font-size:14px}
+.gdtree{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px}.gdtree .col{background:#18213b;border-radius:10px;padding:8px;border:1px solid var(--line,#2a3658)}
+.gdtree .col h4{margin:0 0 6px;font:800 12px var(--px,monospace);color:var(--gold,#ffc94a)}.gdtree .sk{padding:5px 0;border-top:1px solid #24304f;font-size:13px}.gdtree .sk b{display:block;font-size:13px}.gdtree .sk span{color:var(--dim,#9aa6c8);font-size:12px}
+.gdhelp{margin-left:auto}
+.gdtri{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.gdtri>div:last-child{flex:1;min-width:200px}
+@media (max-width:520px){.gdflow .ar{transform:rotate(90deg)}.gdflow{flex-direction:column;align-items:stretch}}
+`;document.head.appendChild(st)})();
+
+// ---------- small drawing helpers ----------
+function gdFlow(steps,hl){return`<div class="gdflow">${steps.map((s,i)=>`${i?'<span class="ar">\u279c</span>':''}<div class="st ${hl===i?'hl':''}"><i>${s[0]}</i><b>${s[1]}</b>${s[2]?`<small>${s[2]}</small>`:''}</div>`).join('')}</div>`}
+function gdCards(rows){return`<div class="gdgrid">${rows.map(r=>`<div class="gdc">${r[0]?`<span class="gi">${r[0]}</span>`:''}<b>${r[1]}</b>${r[2]?`<span>${r[2]}</span>`:''}${r[3]||''}</div>`).join('')}</div>`}
+function gdTip(t){return`<div class="gdtip">\ud83d\udca1 ${t}</div>`}
+function gdRings(rows){return`<div class="gdgrid">${rows.map(([n,p,t])=>`<div class="gdc" style="align-items:center;text-align:center">${typeof vRing==='function'?vRing(p,'',null,''):''}<b>${n}</b><span>${t}</span></div>`).join('')}</div>`}
+function gdScale(){const c=['#ff5d6c','#ff8a5c','#ffb14a','#ffd84a','#b8e05a','#6fe08a','#4fd1a0'];return`<div class="gdscale">${['4','5','6','6.5','7','8','9+'].map((n,i)=>`<i style="background:${c[i]}">${n}</i>`).join('')}</div><div class="gdscalel"><span>Awful</span><span>Average \u2248 6.6</span><span>Man of the match</span></div>`}
+function gdMeter(n,v,max,txt){return`<div class="gdc"><b>${n}</b>${typeof vMeter==='function'?vMeter(v,max):''}<span>${txt}</span></div>`}
+const gdSp=()=>(G&&G.sport&&SPORTS[G.sport])?G.sport:'soccer';
+
+// ---------- the chapters ----------
+// each chapter: [key, icon, title, tagline, keywords, pages[[title, html|fn]]]
+const GD=[
+['start','\ud83d\ude80','Getting started','Careers, paths and your first choices','new career preset create story difficulty save profile',[
+ ['Every career you can play',()=>`<p>Pick a sport and a role. There are two ways to play, and both can last a lifetime.</p>
+  <h3>AS A PLAYER</h3>${gdFlow([['\ud83c\udfeb','School','High school senior year'],['\ud83c\udf93','College','or Junior / Academy'],['\ud83d\udccb','Draft','Combine & interviews'],['\ud83c\udfdf','Pro','Contracts, titles'],['\ud83c\udfdb','Hall of Fame','Retire & vote']])}
+  <h3>AS A COACH</h3>${gdFlow([['\ud83c\udf93','College coach','Recruit, build a program'],['\ud83d\udccb','Pro coach','Manage a club'],['\ud83c\udfc6','Dynasty','Titles & legacy']])}
+  ${gdCards([['\u26bd','Soccer','Player or manager'],['\ud83c\udfc0','Basketball','School to NBA'],['\ud83c\udfc8','Football','School to NFL'],['\ud83c\udfd2','Hockey','School, junior or college'],['\ud83c\udfce','Formula 1','Academy to world titles'],['\u26f3','Golf','Academy to majors']])}`],
+ ['Choosing a starting story',()=>`<p>After the sport and position you pick a <b>situation</b>. It changes your talent, your story and your leaderboard score.</p>
+  ${gdCards((typeof PRESETS!=='undefined'?PRESETS:[]).slice(0,12).map(p=>['',esc(p.n),esc(p.d||p.t||'')]))}
+  ${gdTip('Easier starts (Five-Star Phenom, Legacy Kid) score less on the leaderboard. Harder ones (The Walk-On, Troubled Past) score more.')}
+  ${gdCards([['\ud83d\udee0','Create your own','Set talent, potential, grades and background.'],['\u270d\ufe0f','Write your own story','Type the career you want and the game plays it out.']])}`],
+ ['Difficulty',()=>`<p>Difficulty changes the mini-games and your leaderboard score. Change it in <b>PRACTICE</b> on the main menu.</p>
+  ${gdCards(Object.values(typeof DIFFS!=='undefined'?DIFFS:{}).map(d=>['',d.n,esc(d.d)]))}
+  ${gdCards(Object.entries(typeof LB_DM!=='undefined'?LB_DM:{}).map(([k,v])=>['',k.toUpperCase()+' SCORE',`\u00d7 ${v} leaderboard points`]))}`],
+ ['Saves and profiles',()=>`${gdCards([['\ud83d\udcbe','Autosave','Your career saves after every screen.'],['\ud83d\udcc1','Save file','Download a backup from the main menu, or move a career to another device.'],['\ud83d\udc64','Profiles','Each person gets their own careers. Add a PIN to keep it online and sign in from any browser.'],['\ud83d\uddc2','Several careers','Keep a few careers going at once and switch from the main menu.']])}`]]],
+['athlete','\u2b50','Your athlete','Attributes, overall, growth and your gauges','attributes ovr overall potential growth morale fitness fame trust age peak',[
+ ['Attributes make your overall',()=>{const sp=gdSp();const A=(typeof ATTRS!=='undefined'&&ATTRS[sp]||[]).slice(0,8);return`<p>Every athlete has attributes from 1 to 99. Your <b>overall (OVR)</b> is a weighted mix of the ones that matter for your position.</p>
+  <div class="gdgrid">${A.map((a,i)=>gdMeter(esc(a[1]),45+((i*17)%45),99,'')).join('')}</div>${gdFlow([['\ud83d\udcca','Attributes','by position'],['\u2b50','OVR','what coaches see'],['\ud83c\udfae','Easier mini-games','for choices that use them']])}`}],
+ ['Potential and growth',()=>`<p><b>Potential</b> is your ceiling. Young players grow fastest. Growth slows in your late 20s and declines in your 30s.</p>
+  ${typeof vChart==='function'?vChart([{n:'OVR',c:'#ffc94a',d:[17,19,21,23,25,27,29,31,33,35].map((a,i)=>({l:a,v:[52,60,67,73,77,79,79,77,73,67][i]}))},{n:'Potential',c:'#4f8cff',d:[17,19,21,23,25,27,29,31,33,35].map(a=>({l:a,v:80}))}],{min:45,max:90,label:'Example: overall by age'}):''}
+  ${gdCards([['\ud83c\udfcb\ufe0f','Training','Focus on a group of attributes each week.'],['\ud83c\udfae','Playing well','Good match ratings add growth.'],['\u23f3','Age','Peak years are roughly 25 to 30.']])}`],
+ ['Your gauges',()=>`<p>Four numbers shape your career. They show as rings and bars on your hub.</p>
+  ${gdRings([['MORALE',.72,'Happy players play better. Wins, playing time and life choices move it.'],['FITNESS',.9,'Drops with hard training and games. Rest brings it back.'],['FAME',.35,'Bigger deals and offers. Scandals hurt it.'],['COACH TRUST',.55,'Decides your role: bench, rotation or starter.']])}
+  ${gdTip('Injuries come from low fitness, bad luck and risky choices. Recovery gear in Lifestyle shortens them.')}`]]],
+['gameday','\ud83c\udfdf','Game day','Live or sim, moments and ratings','match game play live sim moment rating box score bench starter',[
+ ['How a game works',()=>`${gdFlow([['\ud83d\udcf0','Preview','Opponent, odds, weather'],['\u25b6','Live or sim',''],['\u26a1','Moments','You choose'],['\ud83c\udfae','Mini-game','You do it'],['\ud83d\udccb','Box score','& your rating']])}
+  ${gdCards([['\u25b6','PLAY LIVE','Watch the game and play your moments yourself.'],['\u23e9','SIM','Skip to the result. The game plays your moments for you.'],['\u23ed','SIM TO NEXT EVENT','Jump ahead until something needs you.']])}`],
+ ['Moments',()=>`<p>A <b>moment</b> pauses the game: a breakaway, a free kick, a 3rd down. You get two or three choices.</p>
+  ${gdCards([['\ud83c\udfaf','Each choice uses attributes','Better attributes make its mini-game easier.'],['\u2696\ufe0f','Risk and reward','Safe choices rarely fail. Bold ones change games.'],['\ud83d\udccb','It counts','What happens in the mini-game goes into the box score.']])}
+  ${gdTip('Starters get more moments. Bench players come on late and get fewer.')}`],
+ ['Match ratings',()=>`<p>Every game gives you a rating out of 10. Your season average drives awards, offers and draft stock.</p>${gdScale()}
+  ${gdCards([['\ud83d\udcc8','Raises it','Goals, assists, big plays, clean sheets, wins.'],['\ud83d\udcc9','Lowers it','Mistakes, turnovers, failed moments, losses.']])}`],
+ ['The tactic triangle',()=>{const sp=gdSp();const t=(SPORTS[sp].tactics||[]).map(x=>x.n);return`<div class="gdtri"><div>${typeof vTri==='function'&&t.length===3?vTri(t,{you:0,opp:1}):''}</div><div><p>Every sport has three styles. Each one <b>beats the next</b> around the triangle (follow the arrows).</p>
+  ${gdCards((SPORTS[sp].tactics||[]).map(x=>['',esc(x.n),esc(x.d)]))}${gdTip('Green arrow: your style beats theirs. Red: theirs beats yours.')}</div></div>`}]]],
+['minigames','\ud83c\udfae','Mini-games','Every skill game, with practice','mini-game controls practice try auto-play keyboard',[
+ ['Controls',()=>`${gdCards([['\ud83d\uddb1','Mouse','Click, hold and release.'],['\ud83d\udc46','Touch','Tap, hold and swipe.'],['\u2328\ufe0f','Keyboard','Arrow keys and Space.']])}
+  ${gdCards([['\ud83c\udfaf','Timing','Stop the marker in the green.'],['\ud83e\udded','Aim','Pick a spot while the defender moves.'],['\ud83c\udfc3','Reaction','Read it and react fast.']])}
+  ${gdTip('Stuck? Every mini-game has AUTO-PLAY THIS ONE. Practice from the main menu never affects a career.')}`],
+ ...Object.keys(typeof TUT_MG!=='undefined'?TUT_MG:{}).map(sp=>[`${SPORTS[sp].icon||''} ${SPORTS[sp].name}`,()=>`<div class="gdgrid">${TUT_MG[sp].filter(t=>MG_INFO[t]&&GAMES[t]).map(t=>`<div class="gdc"><b>${esc(MG_INFO[t][0])}</b><span>${esc(MG_INFO[t][1])}</span>${GD_V.canTry?`<button class="btn sm" onclick="gdTry('${sp}','${t}')">TRY IT</button>`:''}</div>`).join('')}</div>${GD_V.canTry?'':'<p class="dim">Open the guide from the main menu to try these.</p>'}`])]],
+['school','\ud83c\udf92','School & college (player)','Weekly loop, grades, recruiting, NIL, rankings','high school college gpa study recruiting stars offers signing day nil portal transfer junior academy ranking leaders',[
+ ['The weekly loop',()=>`${gdFlow([['\ud83c\udfaf','Weekly focus','Train, study, rest, social, film'],['\ud83d\uddd3','2 free slots','School, social, events, NIL'],['\ud83c\udfdf','Game','Big games, big interest'],['\ud83d\udcf0','News','Headlines & people']])}
+  ${gdCards([['\ud83d\udcda','SCHOOL','Study, tutors, the SAT, exams.'],['\ud83c\udf89','SOCIAL','Friends, parties, posts, dating.'],['\ud83c\udf9f','EVENTS','Homecoming, prom, rush week. Miss the week and it is gone.'],['\ud83d\udcb0','NIL','Agent, brand deals, collective money.']])}`],
+ ['Grades and eligibility',()=>`<p>Your GPA matters. Three weeks without studying and it starts to drop.</p>${typeof vZone==='function'?vZone(62,[[0,50,'#ff5d6c','INELIGIBLE'],[50,75,'#ffb14a','AT RISK'],[75,100,'#6fe08a','SAFE']]):''}
+  <div class="gdscalel"><span>0.0</span><span>2.0</span><span>3.0</span><span>4.0</span></div>${gdTip('Below 2.00 you cannot play. Good grades also open doors with academic schools.')}`],
+ ['Recruiting and signing day',()=>`${gdFlow([['\u2b50','Star rating','from OVR, potential & games'],['\ud83d\udc40','Interest','schools watch you'],['\ud83c\udfeb','Visits','see campuses'],['\u270d\ufe0f','Signing day','offers arrive']])}
+  ${gdCards([['\u2b50\u2b50\u2b50\u2b50\u2b50','Five stars','Every big program wants you.'],['\u2b50\u2b50\u2b50','Three stars','Solid offers. Big games can change everything.'],['\ud83d\udd01','Transfer portal','Between college years you can move schools.'],['\ud83c\udfd2','Hockey choice','College or major junior.']])}`],
+ ['Rankings and stat leaders',()=>`<p>Every team in your league plays every week. Each team has star players with real stat lines.</p>
+  ${gdCards([['\ud83c\udfc6','College','National Top 25 (Top 20-ish for hockey), with weekly \u25b2\u25bc movement.'],['\ud83c\udfeb','High school','State Top 10.'],['\ud83d\udcca','Junior & academy','League standings by points.'],['\ud83d\udcc8','Stat leaders','The top 5 in each category, with your rank even outside the top 5.'],['\ud83c\udfaf','Your position rank','How you compare with every player at your position.']])}
+  ${gdTip('Lead your level in a stat and it goes into your story at the end of the season.')}`],
+ ['The draft',()=>`${gdFlow([['\ud83d\udce3','Declare','When you are ready'],['\ud83c\udfc3','Combine','Drill mini-games'],['\ud83d\udde3','Interviews','Answer teams'],['\ud83c\udfa9','Draft night','Your pick']])}
+  ${gdCards([['\ud83d\udcca','Draft projection','Shown on your hub: OVR, potential, hype and your stats.'],['\ud83d\udd19','Go back','Stay another year to raise your stock (football needs 3 college years).']])}`]]],
+['pro','\ud83d\udcbc','Pro career','Training, contracts, money, goals','pro contract offers agent transfer training intensity lifestyle money goals rival awards',[
+ ['Your hub',()=>`${gdCards([['\ud83d\udc64','YOU','Profile, training, stats.'],['\ud83d\udc65','TEAM','Fixtures, the table, league leaders and awards.'],['\ud83c\udf06','OFF THE FIELD','Lifestyle, money, goals, your rival, the locker room, your contract.']])}${gdTip('A red \u2757 chip on the next match card means an off-field event comes first.')}`],
+ ['Training',()=>`<p>Each week pick a <b>focus</b> (which attributes grow) and an <b>intensity</b>.</p>${typeof vTrio==='function'?`<div class="gdgrid"><div class="gdc"><b>LIGHT</b>${vTrio([['growth',.3],['injury risk',.1],['recovery',.9]])}</div><div class="gdc"><b>NORMAL</b>${vTrio([['growth',.6],['injury risk',.3],['recovery',.6]])}</div><div class="gdc"><b>HARD</b>${vTrio([['growth',.95],['injury risk',.65],['recovery',.25]])}</div></div>`:''}
+  ${gdTip('Train hard when fitness is high, go light before big games or after an injury.')}`],
+ ['Contracts and offers',()=>`${gdFlow([['\ud83e\ude9f','Window','or contract ends'],['\ud83d\udce8','Offers','compared to your club'],['\ud83e\uddd1\u200d\ud83d\udcbc','Your agent','gives an opinion'],['\u270d\ufe0f','Sign','years, salary, role']])}
+  ${gdCards([['\ud83d\udcb5','Salary','Bigger clubs pay more.'],['\ud83c\udfbd','Role','Starter or backup. Playing time grows you.'],['\ud83e\udd1d','Trust','Your coach decides your minutes.']])}`],
+ ['Lifestyle and money',()=>`<p>Spend your salary on things that help, or just look good.</p>${gdCards((typeof LIFE!=='undefined'?LIFE:[]).map(c=>['',esc(c.n),esc(c.d||'')]))}${gdTip('Recovery gear and staff speed up injuries and fitness. Businesses pay out every year.')}`],
+ ['Goals, rivals and awards',()=>`${gdCards([['\ud83c\udfaf','Career goals','Pick three. Each one you reach is worth +150 legacy when you retire.'],['\ud83d\ude24','Your rival','A player who keeps crossing your path. Beat them for bonus moments.'],['\ud83c\udfc5','Awards','Player of the year, MVP, Golden Boot and more, from your stats and ratings.'],['\ud83d\udde3','Locker room','Captaincy, chemistry and friendships.']])}`]]],
+['events','\ud83c\udfb2','Events & story','Choices, chances and consequences','events choice chance effect story follow-up custom write',[
+ ['Off-field events',()=>`<p>Between games, life happens: press, parties, sponsors, injuries, family.</p>
+  <div class="gdc"><b>EXAMPLE \u00b7 NIGHT OUT</b><span>Your teammates invite you out two nights before a game.</span><div class="row"><button class="btn sm" disabled>Go and stay sensible</button><button class="btn sm" disabled>Stay home</button></div><div class="row"><span class="vchip up">\ud83d\ude0a Morale +4</span><span class="vchip dn">\ud83d\udcaa Fitness \u22126</span></div></div>
+  ${gdCards([['\ud83c\udfb2','Hidden chances','A choice can turn out more than one way. You find out after you choose.'],['\ud83d\udd17','Follow-ups','Some choices come back weeks or seasons later.'],['\ud83c\udfa8','Icons and chips','Green chips helped you. Red chips hurt.']])}`],
+ ['Your own story',()=>`${gdCards([['\u270d\ufe0f','Write your own story','Type the career you want (schools, teams, titles). The story server builds it, and the game plays it out.'],['\ud83d\udcd6','People','Family, coaches, agents, friends and rivals remember what you did.'],['\ud83d\uddde','Headlines','The papers react to your choices and results.']])}`]]],
+['manager','\ud83d\udccb','Pro coach & manager','Tactics, squad, money, board','manager coach tactics formation familiarity squad training transfers trades finance budget board facilities staff press',[
+ ['Tactics and familiarity',()=>{const sp=gdSp();const t=(SPORTS[sp].tactics||[]).map(x=>x.n);return`<div class="gdtri"><div>${typeof vTri==='function'&&t.length===3?vTri(t,{you:0,opp:1,fam:[85,40,15]}):''}</div><div><p>Pick a style before each game. The ring shows <b>familiarity</b>: how well your players know it.</p>
+  ${gdCards([['\ud83d\udd01','Rock, paper, scissors','Each style beats the next one around the triangle.'],['\ud83e\udde0','Familiarity','Grows every game you use a style. Low familiarity costs rating.'],['\ud83d\udd75\ufe0f','Scouting','The opponent preview can be wrong. Better staff, better reports.']])}</div></div>${typeof vFormation==='function'&&sp==='soccer'?`<p class="dim">Your formation on the pitch:</p>${vFormation('4-3-3')}`:''}`}],
+ ['Squad and training',()=>`${gdCards([['\ud83d\udc65','Squad','Pick your lineup. Watch morale, fitness and form.'],['\ud83c\udfcb\ufe0f','Training intensity','Hard training grows players but tires them.'],['\ud83c\udf31','Youth','Young players with high potential jump in the summer.'],['\ud83d\udd01','Transfers & trades','Buy, sell and trade in windows. Prices depend on age, rating and contract.']])}`],
+ ['Money and the board',()=>`<p>Your <b>wage budget</b> is set by the board. Go over it and they get angry.</p>${typeof vStack==='function'?vStack([['Wages',62,'#4f8cff'],['Room',28,'#6fe08a'],['Over',0,'#ff5d6c']],100):''}
+  <h3>BOARD CONFIDENCE</h3>${typeof vZone==='function'?vZone(58,[[0,25,'#ff5d6c','SACK ZONE'],[25,50,'#ffb14a','WORRIED'],[50,100,'#6fe08a','HAPPY']]):''}
+  ${gdCards([['\ud83c\udfaf','Targets','Each season the board sets a target. Beat it and confidence rises.'],['\ud83c\udfdf','Facilities & staff','Training ground, academy, medical, scouts. Upgrades cost money.'],['\ud83c\udfa4','Press conferences','Your answers move morale, board and fans.']])}`]]],
+['college','\ud83c\udf93','College coach','Recruiting, NIL, job security, offseason','college coach recruiting board offer call pitch visit hours interest commit signing nil job security portal draft redshirt',[
+ ['The recruiting loop',()=>`${gdFlow([['\ud83d\udccb','Board','Pick targets'],['\u2709\ufe0f','Offer','Show you mean it'],['\ud83d\udcde','Call & pitch','Sell what they want'],['\ud83c\udfe0','Visits','Home & official'],['\u270d\ufe0f','Commit','Then signing day']])}
+  ${gdCards([['\u23f3','Hours',`You get ${G&&G.cc&&typeof CC_HRS!=='undefined'?CC_HRS[G.sport]:'45 to 70'} recruiting hours each week${G&&G.cc?'':' (more in football)'}. Calls, pitches, visits and scouting each cost some.`],['\ud83d\udcca','Interest','Each school has a bar per recruit. Fill it past the commit line first.'],['\ud83c\udff7','What they want','Playing time, winning, NIL, academics, location. Pitch their top priority.'],['\ud83d\udc8e','Gems & busts','Scout recruits to see their real rating.']])}`],
+ ['Running the program',()=>`<h3>JOB SECURITY</h3>${typeof vZone==='function'?vZone(64,[[0,30,'#ff5d6c','HOT SEAT'],[30,55,'#ffb14a','WATCHED'],[55,100,'#6fe08a','SAFE']]):''}
+  ${gdCards([['\ud83d\udcb0','NIL budget','Boosters fund it. Spend it to land and keep players.'],['\ud83c\udfbd','Redshirts','Sit a freshman to keep a year of eligibility.'],['\ud83d\udcc8','Grades','Prestige, facilities, NIL and coaching grades decide how attractive you are.'],['\ud83c\udfc6','Goals','The AD sets targets. Hit them to stay safe.']])}`],
+ ['The offseason',()=>`${gdFlow([['\ud83d\udcdc','Review','Grades & targets'],['\ud83c\udfa9','Draft','Who declares?'],['\ud83d\udeaa','Portal out','Keep your players'],['\ud83d\udeaa','Portal in','Find transfers'],['\u270d\ufe0f','Signing day','Class arrives'],['\u2600\ufe0f','Summer','Growth & camp']])}
+  ${gdTip('Players you convince to stay are worth more than most recruits.')}`],
+ ['Rankings, leaders and team stats',()=>`${gdCards([['\ud83c\udfc6','Top 25','Updated every week, with \u25b2\u25bc movement and teams also receiving votes.'],['\ud83d\uddfa','Conferences','Ranked by strength, with how many Top 25 teams each one has.'],['\ud83d\udcc8','My program','Your rank, best rank, preseason rank, and a chart of your season.'],['\u2b50','Stat leaders','Star players on every team. Yours are highlighted.'],['\ud83d\udcca','Team stats','Scoring offense, defense and point differential for every program.']])}`]]],
+['coachprof','\ud83e\udde0','Coach profile','Philosophy, archetype, skill tree','philosophy archetype skill tree xp level press',[
+ ['Philosophy and archetype',()=>`${gdCards([['\ud83e\udded','Philosophy','Your favourite style. Players who fit it play better for you. Changing it costs time.'],['\ud83c\udfad','Archetype','Your starting specialty. It gives you one skill at level 1.'],['\u26a1','XP','Wins, big games and press conferences earn XP. Level up to earn skill points.']])}`],
+ ['Skill trees',()=>{const T=typeof CT_TREES!=='undefined'?CT_TREES:{};const k=G&&G.cc?'college':'pro';return`<p>${k==='college'?'College':'Pro'} coach skills. Each has 3 levels.</p><div class="gdtree">${(T[k]||[]).map(([n,sk])=>`<div class="col"><h4>${esc(n)}</h4>${sk.map(s=>`<div class="sk"><b>${esc(s[1])}</b><span>${esc(s[2])}</span></div>`).join('')}</div>`).join('')}</div>
+  ${G&&G.cc?'':'<p class="dim">College coaches get a different tree: Recruiter, Motivator, Tactician.</p>'}`}]]],
+['legacy','\ud83c\udfdb','Legacy & Hall of Fame','How careers are remembered and scored','legacy hall of fame vote retire number leaderboard score',[
+ ['Legacy',()=>`<p>Everything great you do adds <b>legacy</b>: titles, awards, big seasons, records and career goals.</p>
+  ${gdCards([['\ud83c\udfc6','Titles','Leagues, cups, championships.'],['\ud83c\udfc5','Awards','MVP, player of the year, all-star teams.'],['\ud83c\udfaf','Career goals','+150 each when you retire.'],['\ud83c\udfbd','Retired number','6+ seasons at one club and a big legacy.']])}`],
+ ['The Hall of Fame vote',()=>`<p>When you retire, voters decide. You need <b>75%</b> of the vote. About <b>2,100 legacy</b> gets you there.</p>
+  ${typeof vZone==='function'?vZone(80,[[0,75,'#3b4a74','NOT ENOUGH'],[75,88,'#6fe08a','INDUCTED'],[88,100,'#ffc94a','FIRST BALLOT']]):''}<div class="gdscalel"><span>0%</span><span>75%</span><span>88%</span><span>100%</span></div>`],
+ ['The leaderboard',()=>`<p>Finished careers get a score:</p>${gdFlow([['\ud83c\udfdb','Legacy',''],['\u2716','Start','easier starts score less'],['\u2716','Difficulty','Easy 0.8 \u00b7 Normal 1 \u00b7 Hard 1.25'],['\ud83c\udfc6','Score','']])}
+  ${gdCards(Object.entries(typeof LB_PM!=='undefined'?LB_PM:{}).slice(0,10).map(([k,v])=>['',esc(((typeof PRESETS!=='undefined'?PRESETS:[]).find(p=>p.id===k)||{n:k}).n),'\u00d7 '+v]))}`]]],
+['solo','\ud83c\udfce','Formula 1 & golf','Racing seasons and tour life','f1 formula race qualifying points golf tour cut major earnings',[
+ ['Formula 1',()=>`${gdFlow([['\ud83c\udfc1','Academy','Junior formula'],['\ud83e\ude91','Seat','Earn a drive'],['\ud83c\udfce','Races','Qualify & race'],['\ud83c\udfc6','Titles','Points decide it']])}
+  ${gdCards((SPORTS.f1&&SPORTS.f1.tactics||[]).map(t=>['',esc(t.n),esc(t.d)]))}${gdCards([['\ud83d\udd27','The car','Your team car matters as much as you do.'],['\ud83c\udfae','Mini-games','Launch, braking, driving line and slipstream.']])}`],
+ ['Golf',()=>`${gdFlow([['\ud83c\udfcc\ufe0f','Academy',''],['\ud83c\udfab','Tour card',''],['\u2702\ufe0f','Make cuts','or go home'],['\ud83c\udfc6','Win majors','']])}
+  ${gdCards((SPORTS.golf&&SPORTS.golf.tactics||[]).map(t=>['',esc(t.n),esc(t.d)]))}${gdCards([['\ud83d\udcb5','Earnings','Prize money per event.'],['\ud83c\udfae','Mini-games','Swing, chip and putt.']])}`]]],
+['extras','\ud83d\udcc5','Daily games & more','Daily puzzles, practice, hall of fame','daily puzzle stack year rare mystery practice hall',[
+ ['Daily games',()=>`<p>The same puzzles for everyone, new every day.</p>${gdCards((typeof DGAMES!=='undefined'?DGAMES:[]).map(([k,n])=>['',esc(n),{career:'Ten seasons from the same start as everyone else.',stack:'Lock real athletes into multiplier slots before you see the next.',year:'Guess the year from the clues.',rare:'Pick the rarest answer.',myst:'Work out who the athlete is.'}[k]||'']))}`],
+ ['Practice, hall and leaderboard',()=>`${gdCards([['\ud83c\udfaf','Practice','Play any mini-game and set the difficulty.'],['\ud83c\udfdb','Hall of Fame','Every retired career on this device.'],['\ud83c\udfc6','Leaderboard','Top careers online, by sport.'],['\u2753','This guide','Open it any time from the main menu or the \u2753 button in a career.']])}`]]]];
+
+// ---------- screens ----------
+let GD_V={ch:null,pg:0,q:'',canTry:true,ret:null};
+function gdRead(){return store.get('ppc_guide_read',{})}
+function guide(ch,pg){if(ch==null){GD_V.ch=null;return gdIndex()}const c=GD.find(x=>x[0]===ch)||GD[0];GD_V.ch=c[0];GD_V.pg=clamp(pg||0,0,c[5].length-1);const R=gdRead();R[c[0]+':'+GD_V.pg]=1;store.set('ppc_guide_read',R);
+ const P=c[5][GD_V.pg];let body='';try{body=typeof P[1]==='function'?P[1]():P[1]}catch(e){body=`<p class="dim">This page could not load.</p>`}const ci=GD.indexOf(c),last=GD_V.pg===c[5].length-1;const nx=GD[ci+1];
+ render(`<div class="topbar"><button class="btn sm" onclick="guide()">\u25c0 ALL CHAPTERS</button><h2>${c[1]} ${esc(c[2].toUpperCase())}</h2>${GD_V.ret?`<button class="btn sm gdhelp" onclick="gdExit()">BACK TO CAREER \u25b6</button>`:''}</div>
+ <section class="panel gdpage"><span class="evhead">${GD_V.pg+1} / ${c[5].length}</span><h2 class="mtitle">${esc(P[0])}</h2>${body}
+ <div class="gdnav"><div class="gdpg">${c[5].map((p,j)=>`<button class="btn sm ${j===GD_V.pg?'primary':''}" title="${esc(p[0])}" onclick="guide('${c[0]}',${j})">${j+1}</button>`).join('')}</div>
+ <div class="row">${GD_V.pg>0?`<button class="btn" onclick="guide('${c[0]}',${GD_V.pg-1})">\u25c0 BACK</button>`:''}${!last?`<button class="btn primary" onclick="guide('${c[0]}',${GD_V.pg+1})">NEXT \u25b6</button>`:nx?`<button class="btn primary" onclick="guide('${nx[0]}',0)">NEXT: ${nx[1]} ${esc(nx[2].toUpperCase())} \u25b6</button>`:`<button class="btn primary" onclick="guide()">DONE \u2713</button>`}</div></div></section>`);window.scrollTo(0,0)}
+function gdIndex(){const q=GD_V.q.toLowerCase().trim();const R=gdRead();const L=GD.filter(c=>!q||(c[2]+' '+c[3]+' '+c[4]+' '+c[5].map(p=>p[0]).join(' ')).toLowerCase().includes(q));const tot=GD.reduce((s,c)=>s+c[5].length,0),done=Object.keys(R).filter(k=>GD.some(c=>k.startsWith(c[0]+':'))).length;
+ render(`<div class="topbar"><button class="btn sm" onclick="${GD_V.ret?'gdExit()':'home()'}">\u25c0 ${GD_V.ret?'BACK TO CAREER':'MENU'}</button><h2>\ud83d\udcd6 GAME GUIDE</h2></div>
+ <section class="panel"><p>Everything in Pixel Pro Careers, one chapter at a time. Pick any chapter, or start at the top.</p>
+ <div class="row"><button class="btn primary" onclick="guide('start',0)">START FROM THE BEGINNING \u25b6</button>${typeof tutorial==='function'?`<button class="btn" onclick="tutorial(0)">2-MINUTE QUICK TOUR</button>`:''}<span class="dim">${done} / ${tot} pages read</span></div>
+ ${typeof vMeter==='function'?vMeter(done,tot,'var(--gold)'):''}
+ <input id="gdq" placeholder="Search the guide (e.g. recruiting, contract, GPA)\u2026" value="${esc(GD_V.q)}" oninput="GD_V.q=this.value;clearTimeout(window.__gq);window.__gq=setTimeout(()=>{gdIndex();const f=document.getElementById('gdq');if(f){f.focus();f.setSelectionRange(f.value.length,f.value.length)}},200)" style="width:100%;margin:10px 0;padding:8px;border-radius:8px;background:#0c1224;color:inherit;border:1px solid var(--line,#2a3658)">
+ <div class="gdidx">${L.map(c=>{const n=c[5].length,r=c[5].filter((_,j)=>R[c[0]+':'+j]).length;return`<button class="gdtile" onclick="guide('${c[0]}',0)"><span class="gi">${c[1]}</span><b>${esc(c[2].toUpperCase())}</b><span>${esc(c[3])}</span><small>${n} PAGES${r?` \u00b7 ${r} READ`:''}</small>${r===n?'<span class="gdok">\u2713</span>':''}</button>`}).join('')||'<p class="dim">Nothing matches that search.</p>'}</div></section>`)}
+function gdExit(){const f=GD_V.ret;GD_V.ret=null;GD_V.canTry=true;if(f)try{return f()}catch(e){}home()}
+function gdTry(sp,t){const back=GD_V.ch,pg=GD_V.pg;practiceScreen(sp);practiceGo(t);try{const top=document.querySelector('.topbar .btn');if(top){top.textContent='\u25c0 GUIDE';top.onclick=()=>guide(back,pg);top.removeAttribute('onclick')}}catch(e){}}
+// open the guide from inside a career at the right chapter
+function guideHere(ch){const isC=G&&G.type==='coach';GD_V.canTry=false;GD_V.ret=isC?()=>coachHub():(typeof amOn==='function'&&amOn())?()=>amHub():()=>playerHub('home');guide(ch,0)}
+function gdHubChapter(){if(!G)return'start';if(G.type==='coach')return G.cc?'college':'manager';if(typeof amOn==='function'&&amOn())return'school';return'pro'}
+function gdAddHelp(){try{const tb=document.querySelector('.topbar');if(tb&&!tb.querySelector('[data-gd]'))tb.insertAdjacentHTML('beforeend',`<button class="btn sm gdhelp" data-gd="1" title="Game guide" onclick="guideHere('${gdHubChapter()}')">\u2753 GUIDE</button>`)}catch(e){}}
+['playerHub','coachHub','amHub'].forEach(fn=>{if(typeof window[fn]!=='function')return;const o=window[fn];window[fn]=function(){const r=o.apply(this,arguments);gdAddHelp();return r}});
+// main menu: the guide replaces the old HOW TO PLAY button; the quick tour stays inside it
+const _homeGD=home;home=function(){_homeGD();GD_V.ret=null;GD_V.canTry=true;try{const b=document.querySelector('nav.menu [data-tut]');if(b){b.textContent='\ud83d\udcd6 GAME GUIDE';b.setAttribute('onclick','guide()')}
+  const w=document.getElementById('tutwel');if(w&&!w.querySelector('[data-gdw]')){const r=w.querySelector('.row');if(r)r.insertAdjacentHTML('afterbegin',`<button class="btn" data-gdw="1" onclick="guide()">FULL GUIDE</button>`)}}catch(e){}};
+// the quick tour's last page links to the full guide
+if(typeof tutorial==='function'){const _tutGD=tutorial;tutorial=function(i){_tutGD(i);try{if(TUT_I===TUT_PAGES.length-1){const r=document.querySelector('section.panel .row:last-child');if(r)r.insertAdjacentHTML('beforeend',`<button class="btn" onclick="guide()">\ud83d\udcd6 FULL GUIDE</button>`)}}catch(e){}}}
+
+// ================= ADMIN PANEL: edit your career, the world, the rules and every event =================
+(function(){const st=document.createElement('style');st.textContent=`
+.adm input,.adm select,.adm textarea{background:#0c1224;color:var(--ink,#eef2ff);border:1px solid var(--line,#2a3658);border-radius:6px;padding:6px 8px;font:14px Inter,system-ui,sans-serif;min-width:0}
+.adm input[type=number]{width:92px}.adm .fld input:not([type=range]){height:auto!important;padding:6px 8px!important;font-size:14px!important}.adm textarea{width:100%;min-height:90px;font:12px ui-monospace,monospace}
+.adm .fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin:8px 0 14px}
+.adm .fld{display:flex;flex-direction:column;gap:4px;background:#18213b;border:1px solid var(--line,#2a3658);border-radius:8px;padding:8px}
+.adm .fld label{font:700 11px var(--px,monospace);letter-spacing:.05em;color:var(--dim,#9aa6c8);text-transform:uppercase;word-break:break-all}
+.adm .fld input[type=range]{width:100%}.adm .fld .rv{font:800 16px var(--px,monospace)}
+.adm .evrow{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:8px;border-bottom:1px solid #1d2744}.adm .evrow.off{opacity:.45}
+.adm .evrow small{display:block;color:var(--dim,#9aa6c8);font-size:12px}
+.adm .tgl{width:44px!important;min-width:0!important;max-width:44px!important;height:24px!important;padding:0!important;border-radius:12px!important;background:#24304f;position:relative;cursor:pointer;border:none!important;flex:none;box-shadow:none!important}.adm .tgl::after{content:'';position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#9aa6c8;transition:.15s}
+.adm .tgl.on{background:var(--green,#6fe08a)}.adm .tgl.on::after{left:23px;background:#fff}
+.adm .chc{border:1px solid var(--line,#2a3658);border-radius:8px;padding:10px;margin:8px 0;background:#131a2c}.adm .out{display:grid;grid-template-columns:70px 1fr;gap:6px;margin-top:6px}
+.adm .effg{display:flex;flex-wrap:wrap;gap:6px;grid-column:1/-1}.adm .effg label{font-size:11px;color:var(--dim,#9aa6c8);display:flex;align-items:center;gap:4px}.adm .effg input{width:64px}
+.admfab{position:fixed;right:14px;bottom:14px;z-index:50;width:46px;height:46px;border-radius:50%;border:2px solid var(--gold,#ffc94a);background:#131a2ccc;font-size:22px;cursor:pointer;box-shadow:0 6px 18px #0008}
+`;document.head.appendChild(st)})();
+
+// ---------- stored config ----------
+const ADM_DEF={rules:{evRate:1,xp:1,money:1,growth:1,teamBonus:0,inj:true,lockMorale:false,lockFit:false,lockBoard:false,lockHours:false},off:{},custom:[],fab2:false};
+let ADM=(()=>{try{const s=JSON.parse(localStorage.getItem('ppc_admin')||'null');if(s)return{...ADM_DEF,...s,rules:{...ADM_DEF.rules,...(s.rules||{})},off:s.off||{},custom:s.custom||[]}}catch(e){}return JSON.parse(JSON.stringify(ADM_DEF))})();
+function admSave(){try{localStorage.setItem('ppc_admin',JSON.stringify(ADM))}catch(e){}}
+let ADMV={tab:'career',q:'',pool:'player',page:0,edit:null,path:''};
+function admBack(){if(!G)return home();if(G.S&&G.S.offDone&&G.type!=='coach'&&typeof afterOffers==='function')return afterOffers();return G.type==='coach'?coachHub():playerHub('home')}
+function admMsg(t,bad){const el=document.getElementById('admmsg');if(el){el.textContent=t;el.className=bad?'bad':'good'}}
+
+// ---------- event ids and pools ----------
+function admId(ev){if(!ev)return'';if(ev.id)return String(ev.id);const t=Array.isArray(ev.t)?ev.t[0]:(ev.t||ev.txt||'');return(ev.h||'')+'|'+String(t).slice(0,48)}
+function admPools(){const P=[['player','Player \u00b7 off-field',()=>EVENTS,'pick'],['coach','Pro coach \u00b7 off-field',()=>C_EVENTS,'pick']];
+ if(typeof CC_EV!=='undefined')P.push(['college','College coach',()=>CC_EV,'pick']);
+ if(typeof AMEV!=='undefined')P.push(['story','School & amateur story',()=>AMEV,'splice']);
+ if(typeof MOMENTS!=='undefined')Object.keys(MOMENTS).filter(k=>k[0]!=='_').sort().forEach(k=>P.push(['mom:'+k,'On-field \u00b7 '+k,()=>MOMENTS[k],'splice']));
+ if(typeof RP!=='undefined')Object.keys(RP).forEach(k=>P.push(['rp:'+k,'Race moment \u00b7 '+k,()=>RP[k],'splice']));
+ return P}
+// pools that are picked straight from the array get disabled items moved aside (and back when re-enabled)
+const ADM_STASH={},ADM_ORDER={};
+function admApplyOff(){admPools().forEach(([k,,get,mode])=>{if(mode!=='splice')return;const arr=get();if(!arr)return;const all=ADM_ORDER[k]||(ADM_ORDER[k]=[...arr,...(ADM_STASH[k]||[])]);const on=all.filter(x=>!ADM.off[admId(x)]);
+ if(on.length<2&&all.length>=2){const need=all.filter(x=>ADM.off[admId(x)]).slice(0,2-on.length);need.forEach(x=>{delete ADM.off[admId(x)];on.push(x)})}
+ ADM_STASH[k]=all.filter(x=>!on.includes(x));arr.splice(0,arr.length,...on)})}
+function admAll(k){if(ADM_ORDER[k])return ADM_ORDER[k];const p=admPools().find(x=>x[0]===k);if(!p)return[];const a=p[2]()||[];return[...a,...(ADM_STASH[k]||[])]}
+
+// ---------- custom events ----------
+function admEffStr(e){const t=[];const add=(k,v)=>{v=+v;if(v)t.push(k+(v>0?'+':'')+v)};add('m',e.m);add('fa',e.fa);add('t',e.t);add('f',e.f);if(+e.money)t.push('$'+(+e.money));add('bd',e.bd);add('bu',e.bu);if(e.raw)t.push(String(e.raw).trim());return t.filter(Boolean).join(' ')}
+function admRegister(c){try{if(c.kind==='college'){const ev={h:c.h,t:c.t,id:'cust_'+c.id,custom:1,c:c.ch.map(x=>{const o=x.o.filter(y=>y.txt||y.p);const eff=y=>({m:+y.e.m||0,sec:+y.e.bd||0,nil:(+y.e.money||0)/1e6,rec:+y.e.rec||0});
+   return o.length>1?[x.t,{roll:o.map(y=>[+y.p||50,eff(y),y.txt||''])},'']:[x.t,eff(o[0]||{e:{}}),(o[0]||{}).txt||'']})};CC_EV.push(ev);return ev}
+  const ch=c.ch.map(x=>[x.t,...x.o.filter(y=>y.txt||y.p).map(y=>[+y.p||50,y.txt||'',admEffStr(y.e||{})])]);
+  if(c.kind==='coach'){const ev=CE(c.sp||null,c.h,[c.t],ch,{id:'cust_'+c.id,custom:1});return ev}
+  const ev=E(c.sp||null,c.h,[c.t],ch,{id:'cust_'+c.id,custom:1});if(!EVENTS.includes(ev))EVENTS.push(ev);return ev}catch(e){console.warn('custom event',e);return null}}
+function admUnregister(id){const key='cust_'+id;[EVENTS,C_EVENTS,typeof CC_EV!=='undefined'?CC_EV:[],typeof EV2!=='undefined'?EV2:[]].forEach(a=>{const i=a.findIndex(x=>x&&x.id===key);if(i>=0)a.splice(i,1)})}
+
+// ---------- hooks into the game ----------
+const _rollEvAdm=rollEv;
+rollEv=function(e){const was=e.evRolled;_rollEvAdm(e);if(was)return;admRate(e,()=>{e.evRolled=0;_rollEvAdm(e)})};
+const _rollEvCAdm=rollEvC;
+rollEvC=function(e){const was=e.evRolled;_rollEvCAdm(e);if(was)return;let n=0;while(e.ev>=0&&ADM.off[admId(C_EVENTS[e.ev])]&&n++<8){e.evRolled=0;_rollEvCAdm(e)}if(e.ev>=0&&ADM.off[admId(C_EVENTS[e.ev])])e.ev=-1;admRate(e,()=>{e.evRolled=0;_rollEvCAdm(e);if(e.ev>=0&&ADM.off[admId(C_EVENTS[e.ev])])e.ev=-1})};
+function admRate(e,again){const r=ADM.rules.evRate;if(r===1)return;if(r<1){if(e.ev>=0&&!chance(r))e.ev=-1;return}if(e.ev<0&&chance(Math.min(1,(r-1)*.5)))again()}
+const _eventPoolAdm=eventPool;eventPool=function(){const p=_eventPoolAdm();const q=p.filter(x=>!ADM.off[admId(x)]);return q.length?q:p};
+if(typeof ccEvent==='function'){const _ccEvAdm=ccEvent;ccEvent=function(){if(ADM.rules.evRate<1&&!chance(ADM.rules.evRate))return null;const on=(CC_EV||[]).filter(x=>!ADM.off[admId(x)]);if(!G.roster.length||!on.length)return null;return pick(on)}}
+if(typeof ctXP==='function'){const _ctXPAdm=ctXP;ctXP=function(n,why){return _ctXPAdm(n*(ADM.rules.xp||1),why)}}
+const _coachStrAdm=coachStr;coachStr=function(){return _coachStrAdm()+(+ADM.rules.teamBonus||0)};
+if(typeof injCheck==='function'){const _injAdm=injCheck;injCheck=function(){if(!ADM.rules.inj&&G){G.inj=0;G.injT=null;return false}return _injAdm()}}
+// money / growth multipliers and locks run after every screen
+function admSnap(){if(!G)return;G._am=G.money;G._ab=G.budget;if(G.attrs)G._aa={...G.attrs};(G.roster||[]).forEach(p=>p._ao=p.ovr)}
+function admTick(){try{if(!G||G.daily)return;const R=ADM.rules;if(admActive())admMark();
+ if(R.money!==1){[['money','_am'],['budget','_ab']].forEach(([k,s])=>{if(typeof G[k]!=='number')return;if(G[s]!=null){const d=G[k]-G[s];if(d>0)G[k]+=d*(R.money-1)}})}
+ if(R.growth!==1){if(G.attrs&&G._aa){let ch=0;for(const k in G.attrs){const d=G.attrs[k]-(G._aa[k]??G.attrs[k]);if(d>0){G.attrs[k]=clamp(G.attrs[k]+d*(R.growth-1),1,99);ch=1}}if(ch&&typeof refreshOvr==='function'&&G.type==='player')refreshOvr()}
+  (G.roster||[]).forEach(p=>{if(p._ao!=null&&p.ovr>p._ao)p.ovr=Math.min(99,Math.round(p.ovr+(p.ovr-p._ao)*(R.growth-1)))})}
+ if(!R.inj){if(G.type==='player'){G.inj=0;G.injT=null}(G.roster||[]).forEach(p=>p.inj=0)}
+ if(R.lockMorale){if(typeof G.morale==='number')G.morale=100;(G.roster||[]).forEach(p=>{if(p.mor!=null)p.mor=100})}
+ if(R.lockFit){if(typeof G.fit==='number')G.fit=100;(G.roster||[]).forEach(p=>{if(p.fit!=null)p.fit=100})}
+ if(R.lockBoard){if(typeof G.board==='number')G.board=100;if(G.cc)G.cc.sec=100;if(typeof G.trust==='number')G.trust=100}
+ if(R.lockHours&&G.cc)G.cc.hrs=G.cc.hrsMax;
+ admSnap()}catch(e){}}
+const _renderAdm=render;render=function(html){admTick();_renderAdm(html);admFab()};
+function admFab(){try{let b=document.getElementById('admfab');const show=ADM.fab2&&!document.querySelector('.adm');if(!show){if(b)b.remove();return}if(!b){b=document.createElement('button');b.id='admfab';b.className='admfab';b.title='Admin panel';b.textContent='\ud83d\udee0';b.onclick=()=>adminPanel();document.body.appendChild(b)}}catch(e){}}
+// main menu entry
+// secret: click the PIXELPRO logo twice in a row (within 0.6 s)
+const _homeAdm=home;home=function(){_homeAdm();try{const lg=document.querySelector('h1.logo');if(lg&&!lg.dataset.a){lg.dataset.a=1;let t=0;lg.addEventListener('click',()=>{const n=Date.now();if(n-t<600){t=0;adminPanel('career')}else t=n})}}catch(e){}};
+
+// ---------- path helpers ----------
+function admGet(path){if(!G)return undefined;return String(path).split('.').filter(Boolean).reduce((o,k)=>o==null?undefined:o[k],G)}
+function admSetPath(path,val){admMark();const ks=String(path).split('.').filter(Boolean);if(!G||!ks.length)return false;let o=G;for(let i=0;i<ks.length-1;i++){if(o[ks[i]]==null)o[ks[i]]={};o=o[ks[i]]}o[ks[ks.length-1]]=val;return true}
+function admParse(v,old){if(typeof old==='number'){const n=parseFloat(v);return isNaN(n)?old:n}if(typeof old==='boolean')return v===true||v==='true'||v==='on';return v}
+function admField(path,label,o){o=o||{};const v=admGet(path);const id='af_'+path.replace(/\W/g,'_');
+ if(typeof v==='boolean')return`<div class="fld"><label>${esc(label)}</label><button class="tgl ${v?'on':''}" onclick="admSet('${path}',${!v})"></button></div>`;
+ if(typeof v==='number'&&o.max!=null)return`<div class="fld"><label>${esc(label)}</label><span class="rv" id="${id}v">${Math.round(v*100)/100}</span><input type="range" min="${o.min||0}" max="${o.max}" step="${o.step||1}" value="${v}" oninput="document.getElementById('${id}v').textContent=this.value" onchange="admSet('${path}',this.value)"></div>`;
+ return`<div class="fld"><label>${esc(label)}</label><input ${typeof v==='number'?'type="number" step="any"':''} value="${esc(v==null?'':String(v))}" onchange="admSet('${path}',this.value)"></div>`}
+function admSet(path,raw){admMark();const old=admGet(path);admSetPath(path,admParse(raw,old));if(G&&G.type==='player'&&/^attrs\./.test(path)&&typeof refreshOvr==='function')refreshOvr();admSnap();admMark();save();adminPanel()}
+function admScalars(obj,prefix,skip){if(!obj||typeof obj!=='object')return[];return Object.keys(obj).filter(k=>!(skip||[]).includes(k)&&!k.startsWith('_')&&['number','string','boolean'].includes(typeof obj[k])&&String(obj[k]).length<80).map(k=>[prefix+k,k])}
+
+// ---------- the screen ----------
+function adminPanel(tab){if(tab&&tab!==ADMV.tab){ADMV.q='';ADMV.page=0}if(tab)ADMV.tab=tab;const T=[['career','\ud83d\udc64 CAREER'],['roster','\ud83d\udc65 ROSTER'],['world','\ud83c\udf0d TEAMS'],['rules','\u2699 RULES'],['events','\ud83c\udfb2 EVENTS'],['create','\u270d NEW EVENT'],['any','\ud83d\udd27 ANY VALUE'],['file','\ud83d\udcbe SAVE FILE']];
+ let body='';try{body={career:admCareer,roster:admRoster,world:admWorld,rules:admRules,events:admEvents,create:admCreate,any:admAny,file:admFile}[ADMV.tab]()}catch(e){body=`<p class="bad">This tab hit an error: ${esc(String(e))}</p>`}
+ render(`<div class="topbar"><button class="btn sm" onclick="admBack()">\u25c0 BACK</button><h2>\ud83d\udee0 ADMIN PANEL</h2></div>
+ <div class="adm"><nav class="tabs">${T.map(([k,n])=>`<button class="btn sm ${ADMV.tab===k?'on':''}" onclick="ADMV.q='';ADMV.page=0;adminPanel('${k}')">${n}</button>`).join('')}</nav>
+ <p id="admmsg"></p><section class="panel">${body}</section></div>`);const f=document.getElementById('admq');if(f&&ADMV.q){f.focus();f.setSelectionRange(f.value.length,f.value.length)}}
+function admNeedG(){if(G)return'';const L=(typeof slotList==='function'?slotList():[]).filter(s=>!s.daily);
+ return`<h3>PICK A CAREER TO EDIT</h3>${L.map(s=>`<div class="evrow"><span>${SPORTS[s.sport]?SPORTS[s.sport].icon:''}</span><div><b>${esc(s.name)}</b><small>${esc(SPORTS[s.sport]?SPORTS[s.sport].name:s.sport)}${s.team?' \u00b7 '+esc(s.team):''} \u00b7 Season ${s.season}</small></div><button class="btn sm primary" onclick="admLoad('${s.id}')">EDIT</button></div>`).join('')||'<p class="dim">No careers saved yet.</p>'}<p class="dim">RULES, EVENTS and NEW EVENT work without a career.</p>`}
+function admLoad(id){const g=loadSlot(id);if(!g)return;G=g;G.slot=id;if(G._rng!=null)setSeed(G._rng);admSnap();adminPanel()}
+function admSearch(ph){return`<input id="admq" placeholder="${esc(ph||'Search\u2026')}" value="${esc(ADMV.q)}" oninput="ADMV.q=this.value;ADMV.page=0;clearTimeout(window.__aq);window.__aq=setTimeout(()=>adminPanel(),250)" style="width:100%;margin:4px 0 10px">`}
+
+function admCareer(){if(!G)return admNeedG();const q=ADMV.q.toLowerCase();const F=[];
+ const quick=G.type==='player'?[['money','\ud83d\udcb0 Money'],['age','\ud83c\udf82 Age'],['morale','\ud83d\ude0a Morale',0,100],['fit','\ud83d\udcaa Fitness',0,100],['fame','\ud83d\udce3 Fame',0,100],['trust','\ud83e\udd1d Coach trust',0,100],['pot','\u2b50 Potential'],['legacy','\ud83c\udfc6 Legacy']]:
+  [['budget','\ud83d\udcb0 Budget ($M)'],['age','\ud83c\udf82 Age'],['board','\ud83c\udfdb Board',0,100],['morale','\ud83d\ude0a Morale',0,100],['legacy','\ud83c\udfc6 Legacy']];
+ let h=`<h3>QUICK EDITS</h3><div class="fgrid">${quick.filter(([k])=>admGet(k)!=null).map(([k,n,a,b])=>admField(k,n,b!=null?{min:a,max:b}:{})).join('')}</div>
+ <div class="row">${G.type==='player'?`<button class="btn sm" onclick="admMaxAttrs(99)">MAX ALL ATTRIBUTES</button><button class="btn sm" onclick="admMaxAttrs(5,1)">+5 ALL ATTRIBUTES</button>`:''}<button class="btn sm" onclick="admSetPath('${G.type==='player'?'money':'budget'}',(admGet('${G.type==='player'?'money':'budget'}')||0)+${G.type==='player'?'1e7':'100'});admSnap();admMark();save();adminPanel()">+ ${G.type==='player'?'$10M':'$100M'}</button></div>`;
+ if(G.attrs){const nm={};(ATTRS[G.sport]||[]).forEach(a=>nm[a[0]]=a[1]);h+=`<h3>ATTRIBUTES (OVR ${G.ovr})</h3><div class="fgrid">${Object.keys(G.attrs).filter(k=>!q||(nm[k]||k).toLowerCase().includes(q)).map(k=>admField('attrs.'+k,nm[k]||k,{min:1,max:99})).join('')}</div>`}
+ const groups=[['',G,'EVERY CAREER VALUE',['type','sport','slot']],['contract.',G.contract,'CONTRACT'],['mg.',G.mg,'MANAGER'],['mg.tx.',G.mg&&G.mg.tx,'TACTICS'],['mg.fac.',G.mg&&G.mg.fac,'FACILITIES'],['mg.staff.',G.mg&&G.mg.staff,'STAFF'],['cc.',G.cc,'COLLEGE PROGRAM'],['ct.',G.ct,'COACH LEVEL & SKILLS'],['ct.sk.',G.ct&&G.ct.sk,'SKILL LEVELS'],['mprof.',G.mprof,'PHILOSOPHY'],['hid.',G.hid,'HIDDEN TRAITS'],['am.',G.am,'AMATEUR'],['S.',G.S,'THIS SEASON']];
+ h+=admSearch('Filter values (e.g. money, board, hrs)\u2026');
+ groups.forEach(([p,o,n,skip])=>{if(!o)return;const L=admScalars(o,p,skip).filter(([path,k])=>!q||path.toLowerCase().includes(q));if(L.length)h+=`<h3>${n}</h3><div class="fgrid">${L.map(([path,k])=>admField(path,k)).join('')}</div>`});
+ return h+`<p class="dim">Anything not listed here can be changed in \ud83d\udd27 ANY VALUE or \ud83d\udcbe SAVE FILE.</p>`}
+function admMaxAttrs(v,add){if(!G||!G.attrs)return;for(const k in G.attrs)G.attrs[k]=add?Math.min(99,G.attrs[k]+v):v;refreshOvr();admSnap();admMark();save();admMsg(`Attributes updated. OVR is now ${G.ovr}.`);adminPanel()}
+
+function admRoster(){if(!G)return admNeedG();const R=G.roster||[];if(!R.length)return'<p class="dim">This career has no squad to edit. (Players edit themselves in \ud83d\udc64 CAREER.)</p>';
+ const q=ADMV.q.toLowerCase();const L=R.map((p,i)=>[p,i]).filter(([p])=>!p.ghost&&(!q||(p.name+' '+p.pos).toLowerCase().includes(q)));const cols=['ovr','pot','age','mor','fit','inj','wage','yrs'].filter(c=>R.some(p=>typeof p[c]==='number'));
+ const inp=(i,c,v)=>`<input type="number" step="any" value="${v}" style="width:64px" onchange="admSetPath('roster.${i}.${c}',parseFloat(this.value));admSnap();admMark();save()">`;
+ return`<div class="row"><button class="btn sm" onclick="admRosterAll('ovr',5)">+5 OVR EVERYONE</button><button class="btn sm" onclick="admRosterAll('pot',5)">+5 POTENTIAL</button><button class="btn sm" onclick="admRosterAll('mor',100,1)">MAX MORALE</button><button class="btn sm" onclick="admRosterAll('fit',100,1)">FULL FITNESS</button><button class="btn sm" onclick="admRosterAll('inj',0,1)">HEAL ALL</button></div>
+ ${admSearch('Find a player\u2026')}<div class="tw"><table><tr><th>POS</th><th>NAME</th>${cols.map(c=>`<th>${c.toUpperCase()}</th>`).join('')}</tr>${L.map(([p,i])=>`<tr><td>${esc(p.pos)}</td><td><input value="${esc(p.name)}" style="width:150px" onchange="admSetPath('roster.${i}.name',this.value);admMark();save()"></td>${cols.map(c=>`<td>${inp(i,c,p[c])}</td>`).join('')}</tr>`).join('')}</table></div>`}
+function admRosterAll(k,v,set){(G.roster||[]).forEach(p=>{if(typeof p[k]!=='number'&&!set)return;p[k]=set?v:Math.min(99,p[k]+v);if(k==='ovr'&&p.pot<p.ovr)p.pot=p.ovr})
+ ;admSnap();admMark();save();admMsg('Squad updated.');adminPanel()}
+
+function admWorld(){if(!G||!G.world||!G.world.teams)return admNeedG()||'<p class="dim">No teams in this career.</p>';const q=ADMV.q.toLowerCase();const all=Object.values(G.world.teams);const L=all.filter(t=>!q||t.name.toLowerCase().includes(q)).sort((a,b)=>(b.id===G.teamId)-(a.id===G.teamId)||(b.str||0)-(a.str||0));const pg=60;const show=L.slice(ADMV.page*pg,(ADMV.page+1)*pg);
+ return`<div class="row"><button class="btn sm" onclick="admWorldAll(-5)">\u22125 ALL RIVALS</button><button class="btn sm" onclick="admWorldAll(5)">+5 ALL RIVALS</button></div>${admSearch(`Search ${all.length} teams\u2026`)}
+ <div class="tw"><table><tr><th></th><th>NAME</th><th>RATING</th>${all.some(t=>t.pf!=null)?'<th>PRESTIGE</th>':''}<th>COLOUR</th></tr>${show.map(t=>`<tr class="${t.id===G.teamId?'me':''}"><td><span style="display:inline-block;width:16px;height:16px;border-radius:50%;background:${esc(t.color||'#888')}"></span></td>
+  <td><input value="${esc(t.name)}" style="width:170px" onchange="G.world.teams['${t.id}'].name=this.value;admMark();save()"></td><td><input type="number" value="${Math.round(t.str||0)}" style="width:70px" onchange="G.world.teams['${t.id}'].str=+this.value;admMark();save()"></td>
+  ${t.pf!=null?`<td><input type="number" step=".1" value="${t.pf}" style="width:60px" onchange="G.world.teams['${t.id}'].pf=+this.value;admMark();save()"></td>`:all.some(x=>x.pf!=null)?'<td></td>':''}<td><input type="color" value="${/^#[0-9a-f]{6}$/i.test(t.color)?t.color:'#888888'}" onchange="G.world.teams['${t.id}'].color=this.value;admMark();save();adminPanel()"></td></tr>`).join('')}</table></div>
+ ${L.length>pg?`<div class="row"><button class="btn sm" ${ADMV.page?'':'disabled'} onclick="ADMV.page--;adminPanel()">\u25c0</button><span class="dim">${ADMV.page*pg+1}\u2013${Math.min(L.length,(ADMV.page+1)*pg)} of ${L.length}</span><button class="btn sm" ${(ADMV.page+1)*pg<L.length?'':'disabled'} onclick="ADMV.page++;adminPanel()">\u25b6</button></div>`:''}`}
+function admWorldAll(d){Object.values(G.world.teams).forEach(t=>{if(t.id!==G.teamId&&typeof t.str==='number')t.str=clamp(t.str+d,1,99)});admMark();save();admMsg(`Every other team ${d>0?'+':''}${d}.`);adminPanel()}
+
+function admRules(){const R=ADM.rules;const sl=(k,n,min,max,step,fmt)=>`<div class="fld"><label>${n}</label><span class="rv" id="ar_${k}">${fmt?fmt(R[k]):R[k]}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${R[k]}" oninput="document.getElementById('ar_${k}').textContent=${fmt?`(${fmt.toString()})(+this.value)`:'this.value'}" onchange="ADM.rules.${k}=+this.value;admSave();adminPanel()"></div>`;
+ const tg=(k,n)=>`<div class="fld"><label>${n}</label><button class="tgl ${R[k]?'on':''}" onclick="ADM.rules.${k}=!ADM.rules.${k};admSave();if(G){admTick();admMark();save()}adminPanel()"></button></div>`;const x=v=>'\u00d7'+v;
+ return`<p class="dim">These rules apply to every career on this device and are saved straight away.</p>
+ <h3>MULTIPLIERS</h3><div class="fgrid">${sl('evRate','\ud83c\udfb2 How often events happen',0,3,.1,x)}${sl('money','\ud83d\udcb0 Money earned',0,10,.25,x)}${sl('growth','\ud83d\udcc8 Player growth speed',0,5,.25,x)}${sl('xp','\u26a1 Coach XP',0,10,.5,x)}${sl('teamBonus','\u2b50 Your team rating bonus (coach)',-20,20,1,v=>(v>0?'+':'')+v)}</div>
+ <h3>SWITCHES</h3><div class="fgrid">${tg('inj','\ud83e\ude79 Injuries happen')}${tg('lockMorale','\ud83d\ude0a Morale always 100')}${tg('lockFit','\ud83d\udcaa Fitness always 100')}${tg('lockBoard','\ud83c\udfdb Board / AD / coach trust always 100')}${tg('lockHours','\u23f3 Unlimited recruiting hours')}<div class="fld"><label>\ud83d\udee0 Floating admin button</label><button class="tgl ${ADM.fab2?'on':''}" onclick="ADM.fab2=!ADM.fab2;admSave();adminPanel()"></button></div></div>
+ <div class="row"><button class="btn sm danger" onclick="if(confirm('Reset every rule to normal?')){ADM.rules={...ADM_DEF.rules};admSave();adminPanel()}">RESET RULES</button></div>`}
+
+function admEvents(){const P=admPools();const cur=P.find(p=>p[0]===ADMV.pool)||P[0];ADMV.pool=cur[0];const q=ADMV.q.toLowerCase();const all=admAll(cur[0]);
+ const L=all.filter(ev=>{const s=(admId(ev)+' '+(ev.h||'')+' '+[].concat(ev.t||ev.txt||'').join(' ')+' '+(ev.sp||'')).toLowerCase();return!q||s.includes(q)});const pg=50;const show=L.slice(ADMV.page*pg,(ADMV.page+1)*pg);const offN=all.filter(e=>ADM.off[admId(e)]).length;
+ const canPlay=ev=>G&&((cur[0]==='player'&&G.type==='player'&&!G.am)||(cur[0]==='coach'&&G.type==='coach'&&!G.cc)||(cur[0]==='college'&&G.cc));
+ return`<div class="row"><select onchange="ADMV.pool=this.value;ADMV.page=0;adminPanel()">${P.map(([k,n,g])=>`<option value="${k}" ${k===cur[0]?'selected':''}>${esc(n)} (${admAll(k).length})</option>`).join('')}</select>
+ <span class="dim">${all.length-offN} on \u00b7 ${offN} off</span><button class="btn sm" onclick="admPoolAll(true)">ALL ON</button><button class="btn sm" onclick="admPoolAll(false)">ALL OFF</button></div>${admSearch('Search events\u2026')}
+ <div>${show.map(ev=>{const id=admId(ev);const off=!!ADM.off[id];const t=Array.isArray(ev.t)?ev.t[0]:(ev.t||ev.txt||'');const i=all.indexOf(ev);
+  return`<div class="evrow ${off?'off':''}"><button class="tgl ${off?'':'on'}" onclick="admTog(${i})" title="${off?'Turn on':'Turn off'}"></button><div><b>${esc(ev.h||ev.id||'(untitled)')}</b>${ev.custom?' <span class="vchip up">CUSTOM</span>':''}${ev.sp?` <span class="dim">${esc([].concat(ev.sp).join(', '))}</span>`:''}<small>${esc(String(t).slice(0,140))}</small></div>
+  ${canPlay(ev)&&!off?`<button class="btn sm" onclick="admPlay(${i})">PLAY NOW</button>`:''}</div>`}).join('')||'<p class="dim">No events match.</p>'}</div>
+ ${L.length>pg?`<div class="row"><button class="btn sm" ${ADMV.page?'':'disabled'} onclick="ADMV.page--;adminPanel()">\u25c0</button><span class="dim">${ADMV.page*pg+1}\u2013${Math.min(L.length,(ADMV.page+1)*pg)} of ${L.length}</span><button class="btn sm" ${(ADMV.page+1)*pg<L.length?'':'disabled'} onclick="ADMV.page++;adminPanel()">\u25b6</button></div>`:''}
+ <p class="dim">Turned-off events never appear. At least two stay on in each on-field pool so matches keep working.</p>`}
+function admTog(i){const ev=admAll(ADMV.pool)[i];if(!ev)return;const id=admId(ev);if(ADM.off[id])delete ADM.off[id];else ADM.off[id]=1;admApplyOff();admSave();adminPanel()}
+function admPoolAll(on){admAll(ADMV.pool).forEach(ev=>{const id=admId(ev);if(on)delete ADM.off[id];else ADM.off[id]=1});admApplyOff();admSave();adminPanel()}
+function admPlay(i){const ev=admAll(ADMV.pool)[i];if(!ev||!G)return;const back=()=>adminPanel('events');if(ADMV.pool==='player')return eventScreen(ev,back);if(ADMV.pool==='coach')return cEvent(ev,back);if(ADMV.pool==='college')return ccEventScreen(ev,back)}
+
+// ---------- custom event maker ----------
+function admBlank(){return{id:Date.now().toString(36),kind:G&&G.type==='coach'?(G.cc?'college':'coach'):'player',sp:'',h:'',t:'',ch:[{t:'',o:[{p:60,txt:'',e:{}},{p:40,txt:'',e:{}}]},{t:'',o:[{p:100,txt:'',e:{}}]}]}}
+function admCreate(){const c=ADMV.edit||(ADMV.edit=admBlank());const sports=Object.keys(SPORTS);const EF=c.kind==='college'?[['m','\ud83d\ude0a morale'],['bd','\ud83d\udee1 job security'],['money','\ud83d\udcb0 NIL $'],['rec','\ud83c\udf93 recruit interest']]:c.kind==='coach'?[['m','\ud83d\ude0a morale'],['bd','\ud83c\udfdb board'],['bu','\ud83d\udcb0 budget $M'],['fa','\ud83d\udce3 fame']]:[['m','\ud83d\ude0a morale'],['fa','\ud83d\udce3 fame'],['t','\ud83e\udd1d coach trust'],['f','\ud83d\udcaa fitness'],['money','\ud83d\udcb0 money $']];
+ const up=(path)=>`onchange="admEd('${path}',this.value)"`;
+ return`<h3>${c.saved?'EDIT':'CREATE'} AN EVENT</h3><div class="fgrid"><div class="fld"><label>Who sees it</label><select ${up('kind')}>${[['player','Player career'],['coach','Pro coach / manager'],['college','College coach']].map(([k,n])=>`<option value="${k}" ${c.kind===k?'selected':''}>${n}</option>`).join('')}</select></div>
+ <div class="fld"><label>Sport</label><select ${up('sp')}><option value="">Every sport</option>${sports.map(s=>`<option value="${s}" ${c.sp===s?'selected':''}>${esc(SPORTS[s].name)}</option>`).join('')}</select></div>
+ <div class="fld" style="grid-column:span 2"><label>Title</label><input value="${esc(c.h)}" maxlength="40" ${up('h')} placeholder="LOCKER ROOM BET"></div></div>
+ <div class="fld"><label>What happens</label><textarea ${up('t')} placeholder="A teammate bets you can't hit the crossbar from halfway.">${esc(c.t)}</textarea></div>
+ <p class="dim">Tags you can use in text: [team] your club, [star] best player${c.kind==='player'?', [rival], [agent]':''}.</p>
+ ${c.ch.map((x,i)=>`<div class="chc"><div class="row"><b>CHOICE ${i+1}</b><input value="${esc(x.t)}" style="flex:1" ${up(`ch.${i}.t`)} placeholder="Take the bet">${c.ch.length>2?`<button class="btn sm danger" onclick="ADMV.edit.ch.splice(${i},1);adminPanel()">\u2715</button>`:''}</div>
+  ${x.o.map((o,j)=>`<div class="out"><div class="fld"><label>Chance %</label><input type="number" value="${o.p}" ${up(`ch.${i}.o.${j}.p`)}></div><div class="fld"><label>Outcome ${j+1}</label><input value="${esc(o.txt)}" ${up(`ch.${i}.o.${j}.txt`)} placeholder="Ping! The whole squad goes wild."></div>
+   <div class="effg">${EF.map(([k,n])=>`<label>${n}<input type="number" step="any" value="${o.e[k]||''}" ${up(`ch.${i}.o.${j}.e.${k}`)}></label>`).join('')}${c.kind!=='college'?`<label>other<input value="${esc(o.e.raw||'')}" style="width:120px" placeholder="inj2 a:pace+1" ${up(`ch.${i}.o.${j}.e.raw`)}></label>`:''}${x.o.length>1?`<button class="btn sm" onclick="ADMV.edit.ch[${i}].o.splice(${j},1);adminPanel()">remove outcome</button>`:''}</div></div>`).join('')}
+  ${x.o.length<3?`<button class="btn sm" onclick="ADMV.edit.ch[${i}].o.push({p:30,txt:'',e:{}});adminPanel()">+ OUTCOME</button>`:''}</div>`).join('')}
+ <div class="row">${c.ch.length<4?`<button class="btn sm" onclick="ADMV.edit.ch.push({t:'',o:[{p:100,txt:'',e:{}}]});adminPanel()">+ CHOICE</button>`:''}<button class="btn primary" onclick="admSaveEvent()">${c.saved?'SAVE CHANGES':'ADD TO THE GAME'}</button>${c.saved?`<button class="btn sm" onclick="ADMV.edit=null;adminPanel()">NEW BLANK EVENT</button>`:''}</div>
+ <h3>YOUR EVENTS (${ADM.custom.length})</h3>${ADM.custom.map((e,i)=>`<div class="evrow"><span>${e.kind==='player'?'\ud83d\udc64':e.kind==='college'?'\ud83c\udf93':'\ud83d\udccb'}</span><div><b>${esc(e.h)}</b> <span class="dim">${esc(e.sp?SPORTS[e.sp].name:'every sport')}</span><small>${esc(e.t.slice(0,120))}</small></div><span class="row"><button class="btn sm" onclick="ADMV.edit=JSON.parse(JSON.stringify(ADM.custom[${i}]));ADMV.edit.saved=1;adminPanel()">EDIT</button><button class="btn sm danger" onclick="admDelEvent(${i})">DELETE</button></span></div>`).join('')||'<p class="dim">None yet.</p>'}
+ <p class="dim">Effects: positive numbers help, negative hurt. "other" takes extra effect codes, like inj2 (injured 2 games) or a:pace+1.</p>`}
+function admEd(path,v){const ks=path.split('.');let o=ADMV.edit;for(let i=0;i<ks.length-1;i++)o=o[ks[i]];const k=ks[ks.length-1];o[k]=(k==='p'||(ks.includes('e')&&k!=='raw'))?(v===''?'':+v):v;if(k==='kind')adminPanel()}
+function admSaveEvent(){const c=ADMV.edit;if(!c.h.trim()||!c.t.trim())return admMsg('Give the event a title and some text.',1);const ch=c.ch.filter(x=>x.t.trim());if(ch.length<1)return admMsg('Add at least one choice.',1);
+ const clean={...c,h:c.h.trim().toUpperCase(),ch:ch.map(x=>({t:x.t.trim(),o:x.o.map(o=>({p:+o.p||0,txt:o.txt.trim(),e:o.e}))}))};delete clean.saved;
+ const at=ADM.custom.findIndex(x=>x.id===clean.id);if(at>=0){admUnregister(clean.id);ADM.custom[at]=clean}else ADM.custom.push(clean);admRegister(clean);admSave();ADMV.edit=null;adminPanel();admMsg(`"${clean.h}" is in the game. Find it in \ud83c\udfb2 EVENTS to play it now.`)}
+function admDelEvent(i){const e=ADM.custom[i];if(!e||!confirm(`Delete "${e.h}"?`))return;admUnregister(e.id);ADM.custom.splice(i,1);admSave();adminPanel()}
+
+// ---------- any value / save file ----------
+function admAny(){if(!G)return admNeedG();const p=ADMV.path||'';const v=p?admGet(p):G;const isObj=v&&typeof v==='object';
+ const keys=isObj?Object.keys(v).slice(0,300):[];
+ return`<p class="dim">Browse everything in your save. Click a name to open it, then change the value and press SET.</p>
+ <div class="row"><input id="admpath" value="${esc(p)}" placeholder="e.g. mg.budget or roster.0.ovr" style="flex:1" onchange="ADMV.path=this.value.trim();adminPanel()"><button class="btn sm" onclick="ADMV.path=document.getElementById('admpath').value.trim();adminPanel()">GO</button>${p?`<button class="btn sm" onclick="ADMV.path=ADMV.path.split('.').slice(0,-1).join('.');adminPanel()">\u25b2 UP</button>`:''}</div>
+ ${isObj?`<div class="tw"><table><tr><th>NAME</th><th>VALUE</th></tr>${keys.map(k=>{const x=v[k];const pp=(p?p+'.':'')+k;return`<tr><td><a href="#" onclick="ADMV.path='${esc(pp).replace(/'/g,"\\'")}';adminPanel();return false">${esc(k)}</a></td><td class="dim">${x&&typeof x==='object'?(Array.isArray(x)?`list of ${x.length}`:`{${Object.keys(x).length} values}`):esc(String(x).slice(0,60))}</td></tr>`}).join('')}</table></div>${Object.keys(v).length>300?'<p class="dim">Showing the first 300.</p>':''}`:
+ `<div class="fld"><label>${esc(p)} (${typeof v})</label><textarea id="admval">${esc(JSON.stringify(v))}</textarea></div><div class="row"><button class="btn primary" onclick="admSetAny()">SET</button></div>`}`}
+function admSetAny(){const raw=document.getElementById('admval').value;let val;try{val=JSON.parse(raw)}catch(e){val=raw}admSetPath(ADMV.path,val);if(G.type==='player'&&typeof refreshOvr==='function'&&G.attrs)refreshOvr();admSnap();admMark();save();adminPanel();admMsg('Saved.')}
+function admFile(){return`<h3>THIS CAREER</h3>${G?`<p class="dim">The whole save as text. Edit anything, then press APPLY. Bad edits are rejected.</p><div class="row"><button class="btn sm" onclick="document.getElementById('admjson').value=JSON.stringify(G,null,1)">LOAD SAVE INTO BOX</button><button class="btn primary sm" onclick="admApplyJSON()">APPLY</button></div><textarea id="admjson" style="min-height:260px" placeholder="Press LOAD SAVE INTO BOX"></textarea>`:admNeedG()}
+ <h3>ADMIN SETTINGS</h3><p class="dim">Your rules, turned-off events and custom events, as text you can copy to another device.</p><div class="row"><button class="btn sm" onclick="document.getElementById('admcfg').value=JSON.stringify(ADM)">SHOW</button><button class="btn sm" onclick="admImportCfg()">IMPORT</button><button class="btn sm danger" onclick="if(confirm('Reset all admin settings, turned-off events and custom events?')){ADM.custom.forEach(e=>admUnregister(e.id));ADM=JSON.parse(JSON.stringify(ADM_DEF));admApplyOff();admSave();adminPanel()}">RESET EVERYTHING</button></div><textarea id="admcfg"></textarea>`}
+function admApplyJSON(){const t=document.getElementById('admjson').value;if(!t.trim())return;let g;try{g=JSON.parse(t)}catch(e){return admMsg('That is not valid save text: '+e.message,1)}if(!g||!g.type||!g.sport)return admMsg('That does not look like a career save.',1);const slot=G&&G.slot;G=g;if(slot&&!G.slot)G.slot=slot;admSnap();admMark();save();admMsg('Save applied.');adminPanel()}
+function admImportCfg(){let c;try{c=JSON.parse(document.getElementById('admcfg').value)}catch(e){return admMsg('Not valid settings text.',1)}ADM.custom.forEach(e=>admUnregister(e.id));ADM={...ADM_DEF,...c,rules:{...ADM_DEF.rules,...(c.rules||{})},off:c.off||{},custom:c.custom||[]};ADM.custom.forEach(admRegister);admApplyOff();admSave();admMsg('Settings imported.');adminPanel()}
+
+// ---------- start-up ----------
+try{ADM.custom.forEach(admRegister);admApplyOff()}catch(e){}
+
+// ================= ANTI-TAMPER =================
+// 1) careers touched by the admin panel (edits, changed rules, turned-off or custom events) never go on the online leaderboard
+function admActive(){const R=ADM.rules,D=ADM_DEF.rules;return Object.keys(D).some(k=>R[k]!==D[k])||ADM.custom.length>0||Object.keys(ADM.off).length>0}
+function admMark(){if(G&&!G.daily)G.adm=1}
+if(typeof lbEntry==='function'){const _lbEntryAdm=lbEntry;lbEntry=function(g){const e=_lbEntryAdm(g);if(g&&(g.adm||g._tamp))e.adm=1;return e}}
+if(typeof lbRetry==='function'){const _lbRetryAdm=lbRetry;lbRetry=async function(show){try{const L=store.get('ppc_lb_local',[]);let ch=0;L.forEach(e=>{if(e.adm&&!e.posted){e.posted=-1;ch=1}});if(ch)store.set('ppc_lb_local',L);
+  const last=L[L.length-1];if(show&&last&&last.adm){const el=document.getElementById('lbpost');if(el)el.textContent='This career was changed with the admin panel or by editing the save, so it stays off the online leaderboard.'}}catch(e){}return _lbRetryAdm(show)}}
+// 2) saves are signed; a save edited by hand outside the game is marked as tampered
+const ADM_K='pxp\u2042'+'9c1f'+'\u00b7careers';
+function admHash(str){let h1=0xdeadbeef^7,h2=0x41c6ce57^7;const k=ADM_K+str;for(let i=0;i<k.length;i++){const c=k.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677)}h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);return(4294967296*(2097151&h2)+(h1>>>0)).toString(36)}
+if(typeof packSave==='function'){const _packAdm=packSave,_unpackAdm=unpackSave;
+ packSave=function(obj){try{if(obj&&typeof obj==='object'&&obj.type&&obj.sport){const{_sig,...rest}=obj;const sig=admHash(JSON.stringify(rest));obj._sig=sig;return _packAdm({...rest,_sig:sig})}}catch(e){}return _packAdm(obj)};
+ unpackSave=function(raw){const o=_unpackAdm(raw);try{if(o&&o._sig){const{_sig,...rest}=o;if(admHash(JSON.stringify(rest))!==_sig)o._tamp=1}}catch(e){}return o}}
+// 3) make poking around harder: no right-click menu or developer-tools shortcuts (text boxes still allow right-click for paste)
+(function(){const typing=t=>t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.isContentEditable);
+ document.addEventListener('contextmenu',e=>{if(!typing(e.target))e.preventDefault()});
+ document.addEventListener('keydown',e=>{const k=(e.key||'').toLowerCase(),mod=e.ctrlKey||e.metaKey;
+  if(k==='f12'||(mod&&(e.shiftKey||e.altKey)&&['i','j','c'].includes(k))||(mod&&k==='u'&&!typing(e.target))||(e.metaKey&&e.altKey&&k==='u')){e.preventDefault();e.stopPropagation()}},true)})();
 
 // ================= HD: REALISTIC SOCCER SHOT (3D ball physics, behind-the-ball camera) =================
 // Units are metres and seconds. x = left/right, y = height, z = towards goal (goal line at z = D).
